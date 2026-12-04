@@ -23,7 +23,7 @@ setup_system(){
  install_packages flatpak discover ark dolphin konsole kate gwenview spectacle okular filelight partitionmanager plasma-systemmonitor kcalc packagekit-qt6 xdg-utils || return 1
  # Prefer Haruna and Nano; remove the superseded/undesired desktop applications.
  install_packages haruna nano || return 1
- remove_packages alacritty btop meld micro mpv shelly-ui vim || return 1
+ remove_packages alacritty btop cachyos-micro-settings meld micro mpv mpvqt shelly-ui vim || return 1
  flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
  flatpak install --user --noninteractive -y flathub net.waterfox.waterfox || return 1
  for m in x-scheme-handler/http x-scheme-handler/https text/html application/xhtml+xml; do xdg-mime default net.waterfox.waterfox.desktop "$m" || true; done

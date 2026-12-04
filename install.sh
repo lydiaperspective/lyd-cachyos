@@ -11,6 +11,7 @@ INSTALL_TOOLS=1
 INSTALL_DESKTOP=1
 INSTALL_CONTAINERS=0
 INSTALL_MYSTIC=0
+INSTALL_FILEBROWSER=0
 INSTALL_SELF=1
 
 usage() {
@@ -26,6 +27,8 @@ Options:
   --containers         Set up rootless Podman, Distrobox and container tools
   --podman             Alias for --containers
   --mystic, --theme    Install the Mystical KDE Plasma theme
+  --filebrowser-quantum Set up FileBrowser Quantum with rootless Podman
+  --filebrowser        Alias for --filebrowser-quantum
   --all                Install tools, Discover/Flatpak, containers and theme
   --containers-only    Install only the container stack (plus the command)
   --no-self-install    Do not install/update the persistent lydcachyos command
@@ -39,6 +42,7 @@ After the first run, use the installed command directly; it will request
 your sudo password when administrative access is needed:
   lydcachyos --containers
   lydcachyos --mystic
+  lydcachyos --filebrowser-quantum
   lydcachyos --all
 USAGE
 }
@@ -48,6 +52,7 @@ for arg in "$@"; do
     --tools) INSTALL_TOOLS=1 ;;
     --containers|--podman) INSTALL_CONTAINERS=1 ;;
     --mystic|--theme) INSTALL_MYSTIC=1 ;;
+    --filebrowser-quantum|--filebrowser) INSTALL_FILEBROWSER=1 ;;
     --all)
       INSTALL_TOOLS=1
       INSTALL_DESKTOP=1
@@ -287,6 +292,168 @@ REGISTRY
   echo "Distrobox uses the installed CachyOS package defaults; the Fedora-specific Lyd Atomic mount patch is not applied."
 }
 
+
+install_filebrowser_quantum() {
+  echo
+  echo "==> Setting up FileBrowser Quantum (rootless Podman)"
+
+  local target_user="\${SUDO_USER:-}"
+  if [[ -z "$target_user" || "$target_user" == "root" ]]; then
+    echo "Run this option from your regular desktop account; the installer will request sudo when needed." >&2
+    return 1
+  fi
+
+  local passwd_entry target_uid target_gid target_home
+  passwd_entry="$(getent passwd "$target_user")" || {
+    echo "Could not find the invoking user '$target_user'." >&2
+    return 1
+  }
+  IFS=: read -r _ _ target_uid target_gid _ target_home _ <<< "$passwd_entry"
+  [[ -d "$target_home" ]] || {
+    echo "The home directory for $target_user does not exist: $target_home" >&2
+    return 1
+  }
+
+  install_packages podman
+  command -v runuser >/dev/null 2>&1 || {
+    echo "The runuser command is required." >&2
+    return 1
+  }
+  command -v loginctl >/dev/null 2>&1 || {
+    echo "systemd-logind is required for the persistent user service." >&2
+    return 1
+  }
+
+  local subuid_missing=0
+  if ! has_subid_range /etc/subuid "$target_user" || ! has_subid_range /etc/subgid "$target_user"; then
+    configure_rootless_subids "$target_user"
+    subuid_missing=1
+  fi
+  if (( subuid_missing )); then
+    echo "Rootless UID/GID ranges were added for $target_user."
+    echo "Log out of your desktop session and back in, then run:"
+    echo "  lydcachyos --filebrowser-quantum"
+    return 1
+  fi
+
+  local runtime_dir="/run/user/$target_uid"
+  local data_dir="$target_home/.local/share/lyd-filebrowser-quantum"
+  local quadlet_dir="$target_home/.config/containers/systemd"
+  local config_file="$data_dir/config.yaml"
+  local unit_file="$quadlet_dir/filebrowser-quantum.container"
+  local password confirm_password
+
+  if [[ ! -S "$runtime_dir/bus" ]]; then
+    echo "The user's systemd session bus is not available at $runtime_dir/bus." >&2
+    echo "Run this command from a terminal in the user's logged-in desktop session." >&2
+    return 1
+  fi
+
+  printf 'FileBrowser Quantum login username: %s\n' "$target_user"
+  while :; do
+    read -r -s -p "Choose the FileBrowser Quantum password: " password
+    printf '\n'
+    read -r -s -p "Confirm the password: " confirm_password
+    printf '\n'
+    if [[ -z "$password" ]]; then
+      echo "The password cannot be empty." >&2
+    elif [[ "$password" != "$confirm_password" ]]; then
+      echo "The passwords do not match. Try again." >&2
+    else
+      break
+    fi
+  done
+  unset confirm_password
+
+  run_as_target() {
+    runuser -u "$target_user" -- env \
+      HOME="$target_home" \
+      XDG_RUNTIME_DIR="$runtime_dir" \
+      DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime_dir/bus" \
+      "$@"
+  }
+
+  install -d -m 0700 -o "$target_uid" -g "$target_gid" "$data_dir" "$quadlet_dir"
+  cat > "$config_file" <<CONFIG
+http:
+  address: 0.0.0.0
+  port: 80
+server:
+  database:
+    path: /home/filebrowser/data/database.sqlite
+  cacheDir: /home/filebrowser/data/tmp
+  sources:
+    - path: /host-home
+      name: Home
+      config:
+        defaultEnabled: true
+auth:
+  adminUsername: "$target_user"
+  methods:
+    password:
+      enabled: true
+CONFIG
+  chown "$target_uid:$target_gid" "$config_file"
+  chmod 0600 "$config_file"
+
+  cat > "$unit_file" <<'QUADLET'
+[Unit]
+Description=FileBrowser Quantum personal file manager
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=ghcr.io/gtsteffaniak/filebrowser:stable
+ContainerName=filebrowser-quantum
+PublishPort=127.0.0.1:8080:80
+Volume=%h:/host-home:rw
+Volume=%h/.local/share/lyd-filebrowser-quantum:/home/filebrowser/data:rw
+PodmanArgs=--userns=keep-id:uid=1000,gid=1000
+
+[Service]
+Restart=always
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target
+QUADLET
+  chown "$target_uid:$target_gid" "$unit_file"
+  chmod 0600 "$unit_file"
+
+  loginctl enable-linger "$target_user"
+  run_as_target podman pull ghcr.io/gtsteffaniak/filebrowser:stable
+  run_as_target systemctl --user stop filebrowser-quantum.service >/dev/null 2>&1 || true
+
+  # Initialize the v2 SQLite database and create/update the account using
+  # stdin so the password never appears in the process list or unit file.
+  run_as_target podman run --rm \
+    --userns=keep-id:uid=1000,gid=1000 \
+    -v "$data_dir:/home/filebrowser/data:rw" \
+    --entrypoint="" \
+    ghcr.io/gtsteffaniak/filebrowser:stable \
+    ./filebrowser init -c /home/filebrowser/data/config.yaml
+
+  printf '%s\n' "$password" | run_as_target podman run -i --rm \
+    --userns=keep-id:uid=1000,gid=1000 \
+    -v "$data_dir:/home/filebrowser/data:rw" \
+    --entrypoint="" \
+    ghcr.io/gtsteffaniak/filebrowser:stable \
+    ./filebrowser user set "$target_user" --password -a -c /home/filebrowser/data/config.yaml
+  unset password
+
+  run_as_target systemctl --user daemon-reload
+  run_as_target systemctl --user enable --now filebrowser-quantum.service
+
+  echo
+  echo "FileBrowser Quantum is running as a rootless Podman user service."
+  echo "Login username: $target_user"
+  echo "Open: http://127.0.0.1:8080"
+  echo "Home directory access: read/write (the entire $target_home directory)."
+  echo "Persistent data: $data_dir"
+  echo "The service is configured to start automatically, including after reboot."
+  echo "Keep this service bound to localhost unless you deliberately configure secure remote access."
+}
+
 install_mystic() {
   echo
   echo "==> Installing the Mystical KDE theme"
@@ -416,6 +583,10 @@ fi
 
 if (( INSTALL_MYSTIC )); then
   install_mystic
+fi
+
+if (( INSTALL_FILEBROWSER )); then
+  install_filebrowser_quantum
 fi
 
 if (( INSTALL_SELF )); then

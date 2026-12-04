@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-IMAGE_REF="${LYD_IMAGE_REF:-ghcr.io/lydiaperspective/lyd-cachyos:latest}"
+DEFAULT_IMAGE_REF="$(cat /etc/lyd/installer-image 2>/dev/null || true)"
+IMAGE_REF="${LYD_IMAGE_REF:-${DEFAULT_IMAGE_REF:-ghcr.io/lydiaperspective/lyd-cachyos:latest}}"
 
 die() { dialog --title "Lyd CachyOS installer" --msgbox "$1" 8 70; exit 1; }
 

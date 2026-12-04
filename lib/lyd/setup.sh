@@ -9,6 +9,7 @@ setup_main(){
   discover) setup_discover "$@" ;;
   plasma) setup_plasma "$@" ;;
   theme) lyd_theme_install "$@" ;;
+  tuned) setup_tuned "$@" ;;
   podman) setup_podman "$@" ;;
   distrobox) setup_distrobox "$@" ;;
   filebrowser-quantum|filebrowser) setup_filebrowser "$@" ;;
@@ -59,6 +60,26 @@ setup_plasma(){
    tar -xzf "$file" -C "$HOME" --no-same-owner
    ;;
   *) lyd_error "Usage: lyd setup plasma save|load <archive>"; return 2 ;;
+ esac
+}
+setup_tuned(){
+ require_user || return 1
+ case "${1:-}" in
+  enable)
+   # Stop the existing PPD implementation before installing its replacement.
+   sudo systemctl disable --now power-profiles-daemon.service 2>/dev/null || true
+   install_packages tuned-cachy tuned-cachy-ppd || return 1
+   sudo systemctl enable --now tuned.service tuned-ppd.service || return 1
+   lyd_info "TuneD and tuned-ppd are enabled; KDE keeps its Power Profiles interface through the PPD compatibility service."
+   ;;
+  disable)
+   sudo systemctl disable --now tuned-ppd.service tuned.service
+   lyd_info "TuneD services are disabled. power-profiles-daemon is not automatically restored."
+   ;;
+  *)
+   lyd_error "Usage: lyd setup tuned enable|disable"
+   return 2
+   ;;
  esac
 }
 setup_podman(){

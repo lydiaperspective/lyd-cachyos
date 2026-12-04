@@ -4,30 +4,75 @@ on:
   workflow_dispatch:
     inputs:
       image_ref:
-        description: OCI image reference used by the installer
+        description: OCI image reference to install (built and published if missing)
         required: false
         default: ghcr.io/lydiaperspective/lyd-cachyos:latest
   release:
     types: [published]
+
+concurrency:
+  group: lyd-installer-iso-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-iso:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      packages: write
+    env:
+      IMAGE_REF: ${{ inputs.image_ref || 'ghcr.io/lydiaperspective/lyd-cachyos:latest' }
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Build Archiso live installer
-        env:
-          IMAGE_REF: ${{ inputs.image_ref || 'ghcr.io/lydiaperspective/lyd-cachyos:latest' }}
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check whether the requested system image exists
+        id: image-check
+        shell: bash
+        run: |
+          if docker buildx imagetools inspect "$IMAGE_REF" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Using existing system image: $IMAGE_REF"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "System image not found; it will be built and published first."
+          fi
+
+      - name: Build and publish missing system image
+        if: steps.image-check.outputs.exists != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ./image
+          file: ./image/Containerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.IMAGE_REF }}
+          cache-from: type=gha,scope=lyd-cachyos-image
+          cache-to: type=gha,mode=max,scope=lyd-cachyos-image
+
+      - name: Prepare ISO build
         run: |
           mkdir -p out installer/airootfs/etc/lyd
-          printf '%s\n' "$IMAGE_REF" > installer/airootfs/etc/lyd/installer-image
-          docker run --rm --privileged \
-            -v "$GITHUB_WORKSPACE:/work" \
-            -w /work \
+          printf '%s\\n' "$IMAGE_REF" > installer/airootfs/etc/lyd/installer-image
+
+      - name: Build bootable Archiso live installer
+        run: |
+          docker run --rm --privileged \\
+            -v "$GITHUB_WORKSPACE:/work" \\
+            -w /work \\
             archlinux:latest bash -euxo pipefail -c '
               pacman -Syu --noconfirm
               pacman -S --needed --noconfirm archiso
@@ -41,6 +86,7 @@ jobs:
           name: lyd-cachyos-installer-iso
           path: out/*.iso
           if-no-files-found: error
+          retention-days: 14
 
       - name: Attach ISO to GitHub Release
         if: github.event_name == 'release'

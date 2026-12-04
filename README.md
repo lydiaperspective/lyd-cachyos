@@ -135,7 +135,7 @@ The optional theme installation includes:
 - Animated Mystical Plymouth boot splash with the lunar-phase animation
 - Mystical Limine menu wallpaper and matching plum, lavender, and antique-gold colours when a Limine configuration is detected
 
-The boot setup installs Plymouth assets, selects the Mystical splash, adds the Plymouth mkinitcpio hook after `udev` when the standard hook layout is present, and rebuilds the initramfs. For Limine, it also adds the `splash` kernel flag, installs the wallpaper on the same filesystem as the active Limine configuration, and applies the theme settings at the top of that configuration. Existing boot entries and unrelated settings are preserved. If no Limine configuration is found, the installer still installs the Plymouth splash and leaves the bootloader configuration alone.
+The boot setup installs Plymouth assets, selects the Mystical splash, adds the Plymouth mkinitcpio hook after `udev` or `systemd` when a supported, unencrypted hook layout is detected, and rebuilds the initramfs. For Limine, it also adds the `splash` kernel flag, installs the wallpaper on the same filesystem as the active Limine configuration, and applies the theme settings at the top of that configuration. Existing boot entries and unrelated settings are preserved. Encrypted-root hook layouts are left unchanged so the existing unlock path is not disrupted; those systems may need a manually configured Plymouth encryption hook. If no Limine configuration is found, the installer still installs the Plymouth splash and leaves the bootloader configuration alone.
 
 ## Notes
 

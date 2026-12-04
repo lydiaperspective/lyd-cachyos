@@ -16,6 +16,10 @@ The project is a modular CachyOS port of lyd-arch.
 
 CachyOS is explicitly detected before system modifications. Pacman is used for package operations. The project avoids editing CachyOS repository configuration, kernel choices or bootloader configuration. Lyd Atomic bootc image operations are excluded.
 
+## Power management
+
+The `lyd setup tuned enable` feature installs CachyOS's `tuned-cachy` and `tuned-cachy-ppd` packages, disables the original `power-profiles-daemon` service, and enables `tuned.service` plus `tuned-ppd.service`. The compatibility daemon retains the Power Profiles D-Bus interface used by KDE. `lyd setup tuned disable` stops both TuneD services; it does not reinstall the original daemon.
+
 ## Safety
 
 - Plasma restore creates a timestamped backup.

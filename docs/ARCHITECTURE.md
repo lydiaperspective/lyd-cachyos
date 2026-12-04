@@ -13,7 +13,8 @@ image-based operating system built and updated with bootc.
 The initial image derives from the community-maintained
 `ghcr.io/bootcrew/arch-bootc` base, then configures the official CachyOS
 package repository and desktop packages. This is experimental community
-integration, not an official CachyOS bootc product.
+integration, not an official CachyOS bootc product. The CachyOS kernel and
+initramfs integration remains a validation task.
 
 ## Image lifecycle
 
@@ -28,9 +29,11 @@ fit its image-managed lifecycle.
 
 ## Installer
 
-The installer ISO will be a separate live environment. It will pull the
-published OCI image and invoke the image's bootc installation logic only after
-the user confirms the target disk. The ISO workflow is not implemented yet.
+The Archiso profile in `installer/` builds a live environment. It pulls the
+published OCI image and invokes `bootc install to-disk` only after the user
+selects a target disk and confirms that it may be erased. The
+`Build installer ISO` workflow uploads the ISO as an Actions artifact and
+attaches it to GitHub Releases.
 
 ## Validation status
 

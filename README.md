@@ -5,22 +5,24 @@ The operating system is built as an OCI image, published to GitHub Container
 Registry, and managed on installed systems with [bootc](https://bootc.dev/).
 
 > **Experimental:** this is an active migration from the original mutable
-> setup utility. The first bootc image foundation is on the
-> `bootc-foundation` branch. It is not yet a supported daily-driver release.
-> The installer ISO and real-hardware validation are still in progress.
+> setup utility. The bootc image and text-based installer are initial
+> foundations, not yet validated daily-driver releases.
 
 ## Architecture
 
 - `image/Containerfile` builds the bootable system image.
 - `image/packages.txt` defines the desktop, CachyOS integration and utilities.
-- `image/files/` contains the Lyd tool installed in the image.
+- `image/files/` contains the Lyd tool installed in the system image.
 - `.github/workflows/build-image.yml` builds and publishes the OCI image.
+- `installer/` contains the Archiso live installer profile.
+- `.github/workflows/build-iso.yml` builds the bootable installer ISO.
 - `docs/BOOTC.md` explains the image and update model.
 
 The initial image derives from the community-maintained
 `ghcr.io/bootcrew/arch-bootc` base and configures the official CachyOS
 package repository. Arch bootc support is community-maintained; this is not
-an official CachyOS bootc edition.
+an official CachyOS bootc edition. CachyOS kernel/initramfs integration still
+needs validation.
 
 ## Build and publish
 
@@ -32,8 +34,9 @@ non-PR builds publish:
 ghcr.io/lydiaperspective/lyd-cachyos:latest
 ```
 
-GitHub Actions needs package write permission, which the workflow requests
-through its repository-scoped `GITHUB_TOKEN`.
+The workflow uses the repository-scoped `GITHUB_TOKEN`. Ensure Actions has
+permission to write packages and make the resulting GHCR package public if
+the installer should pull it without credentials.
 
 ## Lyd commands
 
@@ -51,13 +54,14 @@ System software is part of the image. Use Flatpak or Distrobox for applications
 that should be managed independently; do not use pacman to modify the deployed
 host's image-managed `/usr` tree.
 
-## Installation
+## Installer ISO
 
-A bootable installer ISO is a planned deliverable. It will boot a live
-environment, fetch the published image and require explicit confirmation
-before installing to a selected disk. Until that workflow and the image have
-passed VM boot, update and rollback tests, do not use this repository as an
-installer for a machine containing important data.
+Run **Build installer ISO** from GitHub Actions to create an Archiso live
+installer. A manual run produces an Actions artifact; publishing a GitHub
+Release also attaches the ISO to the release. The live installer downloads
+the OCI image from GHCR and uses a text interface to select a target disk.
+It requires explicit confirmation because installation erases the selected
+disk. The ISO and installation path still need VM validation.
 
 ## License
 

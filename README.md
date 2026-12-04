@@ -1,52 +1,109 @@
 # Lyd CachyOS
 
-Installer scripts for bringing selected Lyd additions to CachyOS.
+A small installer for bringing selected Lyd Atomic tools and desktop features to CachyOS. The installer is designed to grow with additional CachyOS-specific features.
 
-## Install
+## First install
 
-Clone this repository and run the installer as root:
+Clone the repository and run the installer:
 
     git clone https://github.com/lydiaperspective/lyd-cachyos.git
     cd lyd-cachyos
     sudo bash install.sh
 
-The default installs the Lyd command-line tools. Choose the Mystical theme or both features with:
+The default installation:
 
-    sudo bash install.sh --mystic
-    sudo bash install.sh --all
+- Installs the Lyd command-line tools
+- Installs KDE Discover and Flatpak
+- Adds Flathub as a system-wide Flatpak remote
+- Configures Discover to use its Flatpak backend
+- Installs the persistent `lydcachyos` command
 
-Run sudo bash install.sh --help for all options.
+After this first run, the original checkout is no longer needed for normal use.
 
-## What is installed
+## Use the installed command
 
-### Lyd tools
+Run `lydcachyos` with the options below whenever you want to add another feature:
 
-- lydhelp — command reference
-- lydmanage / lydm — system, Flatpak, Podman storage, drive, and Plasma-layout helpers
-- lydsetup — Tailscale, firewall, network-share, Sunshine, and other setup helpers
-- lydev — shortcut for the Lyd development Distrobox
-- Lyd helper scripts and optional systemd units
-- Lyd HTPC remote files and service unit
+    sudo lydcachyos --containers
+    sudo lydcachyos --mystic
+    sudo lydcachyos --all
 
-The installer adds the common integration packages needed by these tools using pacman. It does not enable Tailscale, firewalld, the HTPC remote, or any other service automatically.
+The command and its script are installed at:
 
-Some commands are specific to Lyd Atomic/bootc images. In particular, bootc image update, switch, and rollback operations are not available on a normal CachyOS installation. Other tool features check for their required services and packages when invoked.
+- `/usr/local/bin/lydcachyos`
+- `/usr/local/lib/lyd-cachyos/lydcachyos`
 
-### Mystical KDE theme
+Running the installer again updates the installed command. Use `--no-self-install` to skip installing or updating it during a run.
+
+## Options
+
+| Option | What it does |
+| --- | --- |
+| `--tools` | Install/update the Lyd command-line tools (default) |
+| `--containers` / `--podman` | Install and configure Podman, Distrobox and supporting container tools |
+| `--mystic` / `--theme` | Install the Mystical KDE Plasma theme |
+| `--all` | Install tools, Discover/Flatpak, container tools and Mystical theme |
+| `--containers-only` | Install only the container stack and persistent command |
+| `--no-self-install` | Do not install/update the persistent command |
+| `--help` | Show usage |
+
+## Container setup
+
+The optional container setup installs:
+
+- Podman
+- Distrobox
+- Buildah and Skopeo
+- podman-compose
+- Rootless networking and storage helpers
+
+It also:
+
+- Configures subordinate UID/GID ranges for the invoking desktop user when needed
+- Sets Docker Hub (`docker.io`) as the default registry for unqualified image names
+- Configures Distrobox to use Podman
+
+Run the option with sudo from your normal desktop account so the script can configure that account for rootless Podman:
+
+    sudo lydcachyos --containers
+
+The script does not enable the Podman API socket or user services automatically. If subordinate ID ranges are added, log out and back in before creating containers. The Fedora-specific Distrobox mount patch used by Lyd Atomic is intentionally not applied to CachyOS.
+
+## Discover and Flatpak
+
+Discover and Flatpak are part of the default install. Flathub is added system-wide, and Discover is launched with its Flatpak backend so it functions as a Flathub application store rather than a host package updater.
+
+The installer adds the Flathub remote but does not install a bundle of applications automatically.
+
+## Lyd tools
+
+The tools include:
+
+- `lydhelp` — command reference
+- `lydmanage` / `lydm` — system, Flatpak, Podman storage, drive, and Plasma-layout helpers
+- `lydsetup` — system setup helpers
+- `lydev` — shortcut for the Lyd development Distrobox
+- `lyd-remote` — Lyd HTPC remote helper
+
+Some commands are specific to Lyd Atomic/bootc images. In particular, bootc image update, switch, and rollback operations are not available on a normal CachyOS installation.
+
+## Mystical KDE theme
+
+The optional theme installation includes:
 
 - Mystical Plasma Look-and-Feel package and desktop theme
 - Mystical colour scheme and wallpaper
 - First-login wallpaper helper (applies once per user)
 - Konsole colour scheme and profile
-- System-wide KDE defaults, retaining Breeze Dark icons and Breeze cursors
+- System-wide KDE defaults while retaining Breeze Dark icons and Breeze cursors
 - Matching Breeze SDDM background when the Breeze SDDM theme is installed
 
 The installer deliberately does not modify GRUB, Plymouth, initramfs, or bootloader configuration on CachyOS.
 
-## Safety and scope
+## Notes
 
-- Requires a CachyOS/Arch-based system with pacman and systemd.
-- The source revisions are pinned in install.sh for reproducible installs.
-- Package installation is performed through pacman and prompts according to the local pacman configuration.
-- No services are enabled automatically.
-- This is an initial feature set; the installer is structured so more CachyOS-specific additions can be added later.
+- Requires CachyOS/Arch Linux with pacman and systemd.
+- Source revisions are pinned in the installer for reproducible installs.
+- Package installation uses pacman and follows the system's pacman configuration.
+- No optional services are enabled automatically.
+- This is an initial feature set; more CachyOS-specific setup options can be added later.

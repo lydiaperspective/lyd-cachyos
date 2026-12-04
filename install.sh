@@ -71,12 +71,12 @@ install_packages() {
 download_archive() {
   local url="$1"
   local destination="$2"
+  mkdir -p "$(dirname "$destination")"
   curl --fail --location --silent --show-error --retry 3 "$url" --output "$destination"
   [[ -s "$destination" ]] || {
     echo "Download was empty: $url" >&2
     exit 1
   }
-  mkdir -p "$(dirname "$destination")"
   tar -xzf "$destination" -C "$(dirname "$destination")" --strip-components=1
 }
 
@@ -93,7 +93,7 @@ install_tools() {
 
   local source="$WORK/atomic"
   local command_name
-  for command_name in lydhelp lydmanage lydev lydsetup; do
+  for command_name in lydhelp lydmanage lydev lydsetup lyd-remote; do
     install -D -m 0755 "$source/files/system/usr/bin/$command_name" "/usr/local/bin/$command_name"
   done
 
@@ -123,7 +123,7 @@ ALIAS
 
   systemctl daemon-reload
 
-  echo "Installed: lydhelp, lydmanage, lydm, lydev and lydsetup."
+  echo "Installed: lydhelp, lydmanage, lydm, lydev, lydsetup and lyd-remote."
   echo "Also installed the Lyd HTPC remote files and optional systemd units."
   echo "No services were enabled. Use 'lydhelp' and 'lydsetup --help' to get started."
   echo

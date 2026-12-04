@@ -19,6 +19,7 @@ lyd setup system
 lyd setup discover flatpak-only|all
 lyd setup plasma save|load <archive>
 lyd setup theme
+lyd setup tuned enable|disable
 lyd setup podman enable|disable
 lyd setup distrobox enable|disable
 lyd setup filebrowser-quantum install|enable|disable
@@ -36,6 +37,7 @@ lyd help
 - Mystical Plasma Global Theme, wallpaper, Konsole styling, Breeze-derived Lyd Mystical SDDM login theme, animated Mystical Plymouth splash for systemd-boot, and Fastfetch banner. Breeze Dark icons/cursors are retained.
 - Rootless Podman and Distrobox configuration, Docker Hub as the default unqualified registry.
 - FileBrowser Quantum in a rootless Podman Quadlet, using the current login account as its username, prompting for a password, and granting read/write access to that account's home folder. Its lingering user service continues through Plasma/Gamescope session switches and logout. It listens on localhost only.
+- Optional TuneD power management with the `tuned-ppd` compatibility service for KDE Power Profiles, replacing the standard `power-profiles-daemon` implementation. Enable with `lyd setup tuned enable`; disable with `lyd setup tuned disable` (this does not reinstall `power-profiles-daemon`).
 - Optional Steam/Lutris/GameMode and QEMU/libvirt setup.
 
 ## Safety and compatibility

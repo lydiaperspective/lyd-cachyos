@@ -64,6 +64,7 @@ setup_plasma(){
 }
 setup_tuned(){
  require_user || return 1
+ require_cachyos || return 1
  case "${1:-}" in
   enable)
    # Stop the existing PPD implementation before installing its replacement.

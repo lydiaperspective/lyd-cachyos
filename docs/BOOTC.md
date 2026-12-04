@@ -10,22 +10,23 @@ tree. bootc manages deployment, updates and rollback.
 - `image/packages.txt` is the package manifest.
 - `image/files/` contains files installed into the image, including the
   bootc-aware `lyd` command.
-- The image is built from the community-maintained Arch bootc base and
+- The image derives from the community-maintained Arch bootc base and
   configures the official CachyOS package repository.
 
 Arch bootc support is community-maintained, not an official CachyOS bootc
-product. The initial image is experimental and must pass a real boot and
-update test before it should be considered suitable for daily use.
+product. The first image is experimental. It still needs a validated
+CachyOS-kernel/initramfs integration and VM boot/update testing.
 
 ## Build and publish
 
-The Build and publish bootc image workflow builds on changes to `image/`
-and publishes to:
+The **Build and publish bootc image** workflow builds on changes to
+`image/` and publishes to:
 
 `ghcr.io/lydiaperspective/lyd-cachyos:latest`
 
 The workflow uses the repository-provided GitHub Actions token. Ensure the
-repository's Actions settings allow GitHub Actions to write packages.
+repository's Actions settings allow GitHub Actions to write packages. Make
+the GHCR package public before relying on anonymous pulls from the installer.
 
 ## Updating an installed system
 
@@ -42,8 +43,24 @@ image.
 
 ## Installer ISO
 
-The installer ISO is a separate deliverable. It must boot a live environment,
-pull the published OCI image, clearly identify the target disk, and require
-explicit confirmation before starting the destructive installation. It is
-not yet part of this initial image foundation; it will be added after the
-image passes build, lint, VM boot and bootc update/rollback validation.
+The **Build installer ISO** workflow creates an Archiso live environment.
+The ISO downloads the published OCI image when installing; it does not embed
+a second copy of the OS. The text installer lists disks, asks the user to
+select one, and requires a second confirmation before starting the
+destructive disk installation.
+
+A manual workflow run produces an Actions artifact. Publishing a GitHub
+Release also attaches the ISO to that release. The installer is currently a
+basic TUI and has not yet been validated in a VM or on physical hardware.
+
+## Validation gates
+
+Before calling this a stable distribution, verify:
+
+1. The OCI build completes and `bootc container lint` passes.
+2. The image boots in a UEFI VM and reaches the Plasma desktop.
+3. The CachyOS kernel and initramfs are included and bootc-compatible.
+4. An update stages and boots successfully.
+5. Rollback returns to the previous working deployment.
+6. The live ISO boots, pulls the public GHCR image and installs successfully
+   in a disposable VM.

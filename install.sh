@@ -529,7 +529,7 @@ install_mystical_boot_assets() {
 
   echo
   echo "==> Installing the Mystical Plymouth boot splash and Limine theme"
-  install_packages plymouth librsvg
+  install_packages plymouth librsvg perl
 
   command -v rsvg-convert >/dev/null 2>&1 || {
     echo "librsvg is installed but rsvg-convert is unavailable." >&2

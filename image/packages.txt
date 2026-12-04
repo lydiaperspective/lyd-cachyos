@@ -1,0 +1,48 @@
+# Desktop environment and core applications
+plasma-meta
+sddm
+konsole
+dolphin
+ark
+kate
+gwenview
+spectacle
+okular
+filelight
+partitionmanager
+plasma-systemmonitor
+kcalc
+discover
+flatpak
+haruna
+nano
+fastfetch
+
+# Hardware, networking and desktop integration
+networkmanager
+network-manager-applet
+bluez
+bluez-utils
+pipewire
+pipewire-alsa
+pipewire-pulse
+wireplumber
+xdg-utils
+xdg-user-dirs
+xdg-desktop-portal
+xdg-desktop-portal-kde
+
+# Lyd feature set
+tuned
+tuned-ppd
+podman
+podman-compose
+distrobox
+filebrowser
+
+# System utilities
+sudo
+git
+curl
+wget
+man-db

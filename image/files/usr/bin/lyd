@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+LYD_VERSION="$(cat /usr/share/lyd/version 2>/dev/null || printf 'development')"
+
+info() { printf 'lyd: %s\n' "$*"; }
+error() { printf 'lyd: error: %s\n' "$*" >&2; }
+need_root() {
+  if [[ $EUID -ne 0 ]]; then
+    error "Run this command with sudo."
+    return 1
+  fi
+}
+need_bootc() {
+  command -v bootc >/dev/null 2>&1 || {
+    error "bootc is not installed on this system."
+    return 1
+  }
+}
+
+usage() {
+  cat <<'HELP'
+lyd - Lyd CachyOS system manager
+
+Usage:
+  lyd status       Show the current bootc deployment
+  lyd update       Download and stage the latest system image
+  lyd rollback     Stage the previous deployment
+  lyd reboot       Reboot to activate a staged deployment
+  lyd version      Show the Lyd tool version
+  lyd help         Show this help
+
+Applications should be installed as part of a new system image.
+The host's /usr tree is image-managed; use Flatpak or Distrobox
+for applications that should be managed independently.
+HELP
+}
+
+cmd="${1:-help}"
+case "$cmd" in
+  status)
+    need_bootc
+    exec bootc status
+    ;;
+  update|upgrade)
+    need_root
+    need_bootc
+    exec bootc upgrade
+    ;;
+  rollback)
+    need_root
+    need_bootc
+    exec bootc rollback
+    ;;
+  reboot)
+    need_root
+    exec systemctl reboot
+    ;;
+  version|-v|--version)
+    printf 'lyd %s\n' "$LYD_VERSION"
+    ;;
+  help|-h|--help)
+    usage
+    ;;
+  *)
+    error "Unknown command: $cmd"
+    usage
+    exit 2
+    ;;
+esac

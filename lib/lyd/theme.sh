@@ -28,6 +28,9 @@ lyd_theme_install(){
   local sd=/usr/share/sddm/themes/lyd-mystical
   sudo install -d "$sd" /usr/share/backgrounds /etc/sddm.conf.d
   sudo cp -a /usr/share/sddm/themes/breeze/. "$sd/"
+  if [[ -f "$sd/metadata.desktop" ]]; then
+   sudo sed -i -e 's/^Name=.*/Name=Lyd Mystical/' -e 's/^Theme-Id=.*/Theme-Id=lyd-mystical/' "$sd/metadata.desktop"
+  fi
   rsvg-convert -w 2560 -h 1440 "$source/wallpaper/contents/images/1920x1080.svg" > "$work/sddm.png"
   sudo install -m 0644 "$work/sddm.png" /usr/share/backgrounds/lyd-mystical-sddm.png
   sudo tee "$sd/theme.conf.user" >/dev/null <<'SDDM'

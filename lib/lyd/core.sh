@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-LYD_VERSION=0.2.0
+LYD_VERSION=0.3.0
 lyd_error(){ printf 'lyd: error: %s\n' "$*" >&2; }
 lyd_warn(){ printf 'lyd: warning: %s\n' "$*" >&2; }
 lyd_info(){ printf 'lyd: %s\n' "$*"; }
@@ -30,6 +30,7 @@ lyd - CachyOS setup and management
   lyd setup discover flatpak-only|all
   lyd setup plasma save|load <archive>
   lyd setup theme
+  lyd setup tuned enable|disable
   lyd setup podman enable|disable
   lyd setup distrobox enable|disable
   lyd setup filebrowser-quantum install|enable|disable

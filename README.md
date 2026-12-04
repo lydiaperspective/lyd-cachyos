@@ -33,7 +33,7 @@ lyd help
 - KDE utilities, Flatpak/Flathub and Waterfox Flatpak default-browser setup.
 - Discover Flatpak-only launcher override without disabling host package services.
 - Plasma configuration export/import with a pre-restore backup.
-- Mystical Plasma Global Theme, wallpaper, Konsole styling, Breeze-derived Lyd Mystical SDDM login theme, and Fastfetch banner. Breeze Dark icons/cursors are retained.
+- Mystical Plasma Global Theme, wallpaper, Konsole styling, Breeze-derived Lyd Mystical SDDM login theme, animated Mystical Plymouth splash for systemd-boot, and Fastfetch banner. Breeze Dark icons/cursors are retained.
 - Rootless Podman and Distrobox configuration, Docker Hub as the default unqualified registry.
 - FileBrowser Quantum in a rootless Podman Quadlet, using the current login account as its username, prompting for a password, and granting read/write access to that account's home folder. Its lingering user service continues through Plasma/Gamescope session switches and logout. It listens on localhost only.
 - Optional Steam/Lutris/GameMode and QEMU/libvirt setup.

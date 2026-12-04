@@ -21,7 +21,7 @@ jobs:
       contents: write
       packages: write
     env:
-      IMAGE_REF: ${{ inputs.image_ref || 'ghcr.io/lydiaperspective/lyd-cachyos:latest' }
+      IMAGE_REF: ${{ inputs.image_ref || 'ghcr.io/lydiaperspective/lyd-cachyos:latest' }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4

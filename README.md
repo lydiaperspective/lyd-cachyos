@@ -1,51 +1,64 @@
-# lyd-cachyos
+# Lyd CachyOS
 
-A modular CachyOS setup and management utility adapted from lyd-arch. It uses pacman, targets CachyOS, and keeps Lyd Atomic/bootc-only operations out of the project.
+Lyd CachyOS is evolving into a custom immutable CachyOS-based desktop distribution.
+The operating system is built as an OCI image, published to GitHub Container
+Registry, and managed on installed systems with [bootc](https://bootc.dev/).
 
-## Install
+> **Experimental:** this is an active migration from the original mutable
+> setup utility. The first bootc image foundation is on the
+> `bootc-foundation` branch. It is not yet a supported daily-driver release.
+> The installer ISO and real-hardware validation are still in progress.
 
-```bash
-git clone https://github.com/lydiaperspective/lyd-cachyos.git
-cd lyd-cachyos
-sudo bash ./install.sh
-```
+## Architecture
 
-Installs `lyd`, `lydm`, and the backwards-compatible `lydcachyos` alias.
+- `image/Containerfile` builds the bootable system image.
+- `image/packages.txt` defines the desktop, CachyOS integration and utilities.
+- `image/files/` contains the Lyd tool installed in the image.
+- `.github/workflows/build-image.yml` builds and publishes the OCI image.
+- `docs/BOOTC.md` explains the image and update model.
 
-## Commands
+The initial image derives from the community-maintained
+`ghcr.io/bootcrew/arch-bootc` base and configures the official CachyOS
+package repository. Arch bootc support is community-maintained; this is not
+an official CachyOS bootc edition.
+
+## Build and publish
+
+Push changes to `image/` on `main`, publish a GitHub Release, or manually
+run **Build and publish bootc image** from the Actions tab. Successful
+non-PR builds publish:
 
 ```text
-lyd setup system
-lyd setup discover flatpak-only|all
-lyd setup plasma save <name>|load <archive>
-lyd setup theme
-lyd setup tuned enable|disable
-lyd setup podman enable|disable
-lyd setup distrobox enable|disable
-lyd setup filebrowser-quantum install|enable|disable
-lyd setup gaming install|remove
-lyd setup virtualization enable|disable
-lyd manage
-lyd update
-lyd help
+ghcr.io/lydiaperspective/lyd-cachyos:latest
 ```
 
-## Features
+GitHub Actions needs package write permission, which the workflow requests
+through its repository-scoped `GITHUB_TOKEN`.
 
-- KDE utilities, Flatpak/Flathub and Waterfox Flatpak default-browser setup.
-- Discover Flatpak-only launcher override without disabling host package services.
-- Plasma configuration export/import with a pre-restore backup.
-- Mystical Plasma Global Theme, wallpaper, Konsole styling, Breeze-derived Lyd Mystical SDDM login theme, animated Mystical Plymouth splash for systemd-boot, and Fastfetch banner. Breeze Dark icons/cursors are retained.
-- Rootless Podman and Distrobox configuration, Docker Hub as the default unqualified registry.
-- FileBrowser Quantum in a rootless Podman Quadlet, using the current login account as its username, prompting for a password, and granting read/write access to that account's home folder. Its lingering user service continues through Plasma/Gamescope session switches and logout. It listens on localhost only.
-- Optional TuneD power management with the `tuned-ppd` compatibility service for KDE Power Profiles, replacing the standard `power-profiles-daemon` implementation. Enable with `lyd setup tuned enable`; disable with `lyd setup tuned disable` (this does not reinstall `power-profiles-daemon`).
-- Optional Steam/Lutris/GameMode and QEMU/libvirt setup.
+## Lyd commands
 
-## Safety and compatibility
+The image includes a bootc-aware `lyd` command:
 
-- Requires CachyOS, pacman, systemd and Plasma 6 for the KDE theme features.
-- Does not rewrite CachyOS repositories, mirrors, kernel choices, or bootloader configuration.
-- No bootc image update/switch/rollback commands are included.
-- AUR packages require an existing paru or yay helper.
-- Disabling services preserves containers, virtual machines and user data.
-- FileBrowser's full-home read/write access is powerful; it is bound to 127.0.0.1:8080 by default. Do not expose it directly to untrusted networks.
+```text
+lyd status
+sudo lyd update
+sudo lyd rollback
+sudo lyd reboot
+lyd version
+```
+
+System software is part of the image. Use Flatpak or Distrobox for applications
+that should be managed independently; do not use pacman to modify the deployed
+host's image-managed `/usr` tree.
+
+## Installation
+
+A bootable installer ISO is a planned deliverable. It will boot a live
+environment, fetch the published image and require explicit confirmation
+before installing to a selected disk. Until that workflow and the image have
+passed VM boot, update and rollback tests, do not use this repository as an
+installer for a machine containing important data.
+
+## License
+
+See [LICENSE](LICENSE).

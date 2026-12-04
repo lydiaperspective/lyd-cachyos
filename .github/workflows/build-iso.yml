@@ -93,10 +93,47 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Attach ISO to GitHub Release
-        if: github.event_name == 'release'
+      - name: Prepare GitHub Release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          isos=(out/*.iso)
+          if (( ${#isos[@]} != 1 )); then
+            echo "Expected exactly one ISO, found ${#isos[@]}." >&2
+            exit 1
+          fi
+
+          iso="${isos[0]}"
+          assets="out/release-assets"
+          mkdir -p "$assets"
+          cp installer/recombine-iso.sh "$assets/recombine-iso.sh"
+          chmod 0755 "$assets/recombine-iso.sh"
+          sha256sum "$iso" > "$assets/$(basename "$iso").sha256"
+
+          size="$(stat -c '%s' "$iso")"
+          limit="$((1900 * 1024 * 1024))"
+          if (( size > limit )); then
+            echo "ISO is larger than the 1900 MiB safety threshold; splitting for release upload."
+            split --bytes=1900M --numeric-suffixes=0 --suffix-length=3 "$iso" "$assets/$(basename "$iso").part"
+          else
+            echo "ISO fits in one GitHub Release asset; uploading it without splitting."
+            cp "$iso" "$assets/"
+          fi
+
+          echo "Release assets:"
+          ls -lh "$assets"
+
+      - name: Attach installer to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: out/*.iso
+          tag_name: ${{ github.event_name == 'release' && github.event.release.tag_name || 'installer-latest' }}
+          name: ${{ github.event_name == 'release' && github.event.release.name || 'Latest Installer ISO' }}
+          target_commitish: ${{ github.sha }}
+          prerelease: ${{ github.event_name != 'release' }}
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: out/release-assets/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

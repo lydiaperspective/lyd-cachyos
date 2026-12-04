@@ -1,0 +1,15 @@
+base
+linux
+linux-firmware
+archiso
+bash
+btrfs-progs
+curl
+dialog
+dosfstools
+jq
+networkmanager
+podman
+sudo
+systemd
+util-linux

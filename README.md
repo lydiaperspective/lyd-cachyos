@@ -26,6 +26,7 @@ lyd setup filebrowser-quantum install|enable|disable
 lyd setup gaming install|remove
 lyd setup virtualization enable|disable
 lyd manage
+lyd update
 lyd help
 ```
 

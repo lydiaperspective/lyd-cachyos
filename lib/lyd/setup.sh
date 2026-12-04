@@ -26,8 +26,15 @@ setup_system(){
  remove_packages alacritty btop cachyos-micro-settings meld micro shelly-ui vim || return 1
  flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
  flatpak install --user --noninteractive -y flathub net.waterfox.waterfox || return 1
- for m in x-scheme-handler/http x-scheme-handler/https text/html application/xhtml+xml; do xdg-mime default net.waterfox.waterfox.desktop "$m" || true; done
- xdg-settings set default-web-browser net.waterfox.waterfox.desktop 2>/dev/null || true
+ # Register Waterfox directly in the XDG MIME defaults. Avoid xdg-mime/xdg-settings:
+ # some xdg-utils releases call the Qt 5-only "qtpaths" command on Plasma 6.
+ if command -v kwriteconfig6 >/dev/null 2>&1; then
+  for m in x-scheme-handler/http x-scheme-handler/https text/html application/xhtml+xml; do
+   kwriteconfig6 --file mimeapps.list --group "Default Applications" --key "$m" net.waterfox.waterfox.desktop
+  done
+ else
+  lyd_warn "kwriteconfig6 not found; Waterfox was installed but browser defaults were not changed."
+ fi
 }
 setup_discover(){
  require_user || return 1

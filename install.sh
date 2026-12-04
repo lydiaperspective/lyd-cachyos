@@ -162,9 +162,7 @@ ALIAS
   }
   install -d -m 0755 /usr/libexec/lyd
   cp -a "$source/files/system/usr/libexec/lyd/." /usr/libexec/lyd/
-  find /usr/libexec/lyd -type f -exec chmod 0644 {} +
-  [[ ! -f /usr/libexec/lyd/remote-server.py ]] ||
-    chmod 0755 /usr/libexec/lyd/remote-server.py
+  find /usr/libexec/lyd -type f -exec chmod 0755 {} +
 
   install -D -m 0644 \
     "$source/files/system/usr/lib/systemd/system/lyd-systemd-daemon-reload.service" \

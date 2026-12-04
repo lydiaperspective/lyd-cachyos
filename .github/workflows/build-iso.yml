@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       image_ref:
-        description: OCI image reference embedded as the installer's default target
+        description: OCI image reference used by the installer
         required: false
         default: ghcr.io/lydiaperspective/lyd-cachyos:latest
   release:
@@ -23,9 +23,9 @@ jobs:
         env:
           IMAGE_REF: ${{ inputs.image_ref || 'ghcr.io/lydiaperspective/lyd-cachyos:latest' }}
         run: |
-          mkdir -p out
+          mkdir -p out installer/airootfs/etc/lyd
+          printf '%s\n' "$IMAGE_REF" > installer/airootfs/etc/lyd/installer-image
           docker run --rm --privileged \
-            -e IMAGE_REF="$IMAGE_REF" \
             -v "$GITHUB_WORKSPACE:/work" \
             -w /work \
             archlinux:latest bash -euxo pipefail -c '

@@ -26,6 +26,7 @@ Run `lydcachyos` directly whenever you want to add another feature. It automatic
 
     lydcachyos --containers
     lydcachyos --mystic
+    lydcachyos --filebrowser-quantum
     lydcachyos --all
 
 The command and its script are installed at:
@@ -42,6 +43,7 @@ Running the installer again updates the installed command. Use `--no-self-instal
 | `--tools` | Install/update the Lyd command-line tools (default) |
 | `--containers` / `--podman` | Install and configure Podman, Distrobox and supporting container tools |
 | `--mystic` / `--theme` | Install the Mystical KDE Plasma theme |
+| `--filebrowser-quantum` / `--filebrowser` | Set up FileBrowser Quantum with rootless Podman and full home-folder access |
 | `--all` | Install tools, Discover/Flatpak, container tools and Mystical theme |
 | `--containers-only` | Install only the container stack and persistent command |
 | `--no-self-install` | Do not install/update the persistent command |
@@ -68,6 +70,23 @@ Run the option from your normal desktop account. The command prompts for sudo ac
     lydcachyos --containers
 
 The script does not enable the Podman API socket or user services automatically. If subordinate ID ranges are added, log out and back in before creating containers. The Fedora-specific Distrobox mount patch used by Lyd Atomic is intentionally not applied to CachyOS.
+
+## FileBrowser Quantum
+
+Set up FileBrowser Quantum as a rootless Podman container with a persistent systemd user service:
+
+    lydcachyos --filebrowser-quantum
+
+The installer prompts twice for the web login password without displaying it. The login username is the invoking desktop user's account name. It mounts that user's entire home directory read/write, so the web interface can view, upload, modify, and delete files the desktop account can access.
+
+- Image: `ghcr.io/gtsteffaniak/filebrowser:stable`
+- URL: `http://127.0.0.1:8080` (localhost only by default)
+- Container runs rootlessly as the desktop user.
+- Data and configuration persist in `~/.local/share/lyd-filebrowser-quantum`.
+- A systemd user Quadlet starts the container automatically; user lingering is enabled so it can run after logout and reboot.
+- If subordinate UID/GID ranges are missing, the installer adds them and asks you to log out and back in before rerunning the command.
+
+The service is deliberately bound to localhost. Do not expose this full-home file manager directly to an untrusted network; use a properly secured remote-access or reverse-proxy setup if remote access is needed. Re-running the command updates the account password and refreshes the container definition.
 
 ## Discover and Flatpak
 

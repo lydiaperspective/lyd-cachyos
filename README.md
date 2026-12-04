@@ -132,8 +132,10 @@ The optional theme installation includes:
 - Konsole colour scheme and profile
 - System-wide KDE defaults while retaining Breeze Dark icons and Breeze cursors
 - Matching Breeze SDDM background when the Breeze SDDM theme is installed
+- Animated Mystical Plymouth boot splash with the lunar-phase animation
+- Mystical Limine menu wallpaper and matching plum, lavender, and antique-gold colours when a Limine configuration is detected
 
-The installer deliberately does not modify GRUB, Plymouth, initramfs, or bootloader configuration on CachyOS.
+The boot setup installs Plymouth assets, selects the Mystical splash, adds the Plymouth mkinitcpio hook after `udev` when the standard hook layout is present, and rebuilds the initramfs. For Limine, it also adds the `splash` kernel flag, installs the wallpaper on the same filesystem as the active Limine configuration, and applies the theme settings at the top of that configuration. Existing boot entries and unrelated settings are preserved. If no Limine configuration is found, the installer still installs the Plymouth splash and leaves the bootloader configuration alone.
 
 ## Notes
 

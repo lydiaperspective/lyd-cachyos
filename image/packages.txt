@@ -21,7 +21,6 @@ fastfetch
 # CachyOS system integration
 cachyos-settings
 ananicy-cpp
-ananicy-rules
 tuned-cachy
 tuned-cachy-ppd
 

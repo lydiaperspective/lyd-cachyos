@@ -14,7 +14,7 @@ if ! systemctl is-active --quiet NetworkManager.service; then
   systemctl start NetworkManager.service || die "Could not start NetworkManager."
 fi
 
-mapfile -t disks < <(lsblk -dpno NAME,SIZE,MODEL,TYPE | awk '$4 == "disk" { print $1 "|" $2 "|" $3 }')
+mapfile -t disks < <(lsblk -dpno NAME,SIZE,TYPE,MODEL | awk '$3 == "disk" { print $1 "|" $2 "|" $4 }')
 (("${#disks[@]}")) || die "No installable disks were detected."
 
 menu=()

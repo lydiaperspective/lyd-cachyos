@@ -631,11 +631,13 @@ LIMINE_THEME
     echo "No Limine configuration was found; installed Plymouth, but left the bootloader configuration unchanged."
   fi
 
+  # Add the Plymouth kernel flag to Limine's default kernel command line.
+  if [[ -n "$limine_conf" && -f /etc/default/limine ]] && ! grep -Eq 'KERNEL_CMDLINE\[default\].*splash' /etc/default/limine; then
+    printf '\nKERNEL_CMDLINE[default]+=" splash"\n' >> /etc/default/limine
+  fi
+
   # Regenerate the initramfs using CachyOS's Limine-aware helper when present.
   if [[ -n "$limine_conf" ]] && command -v limine-mkinitcpio >/dev/null 2>&1; then
-    if [[ -f /etc/default/limine ]] && ! grep -Eq 'KERNEL_CMDLINE\[default\].*splash' /etc/default/limine; then
-      printf '\nKERNEL_CMDLINE[default]+=" splash"\n' >> /etc/default/limine
-    fi
     limine-mkinitcpio
   elif command -v mkinitcpio >/dev/null 2>&1; then
     mkinitcpio -P

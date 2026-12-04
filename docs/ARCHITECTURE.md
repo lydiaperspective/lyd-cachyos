@@ -23,5 +23,5 @@ CachyOS is explicitly detected before system modifications. Pacman is used for p
 - FileBrowser Quantum runs rootlessly and binds only to localhost by default; its home-folder source is read/write.
 - The FileBrowser user service uses systemd lingering so it is independent of the active Plasma or Gamescope session.
 - The Mystical theme uses a pinned upstream theme commit. The SDDM theme is copied from the installed Breeze greeter and selected as `lyd-mystical`.
-- The systemd-boot menu itself is not themeable and is not modified.
+- The systemd-boot menu itself is not themeable; only the kernel's Plymouth splash parameter is added to standard Type #1 entries, with backups. UKI entries are left alone.
 - AUR installation requires an existing paru/yay helper; no helper is bootstrapped.

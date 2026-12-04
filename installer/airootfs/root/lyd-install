@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+DEFAULT_IMAGE_REF="$(cat /etc/lyd/installer-image 2>/dev/null || true)"
+IMAGE_REF="${LYD_IMAGE_REF:-${DEFAULT_IMAGE_REF:-ghcr.io/lydiaperspective/lyd-cachyos:latest}}"
+
+die() { dialog --title "Lyd CachyOS installer" --msgbox "$1" 8 70; exit 1; }
+
+[[ $EUID -eq 0 ]] || die "Run this installer as root."
+command -v dialog >/dev/null 2>&1 || die "The dialog program is required."
+command -v podman >/dev/null 2>&1 || die "Podman is required."
+
+if ! systemctl is-active --quiet NetworkManager.service; then
+  systemctl start NetworkManager.service || die "Could not start NetworkManager."
+fi
+
+mapfile -t disks < <(lsblk -dpno NAME,SIZE,TYPE,MODEL | awk '$3 == "disk" { print $1 "|" $2 "|" $4 }')
+(("${#disks[@]}")) || die "No installable disks were detected."
+
+menu=()
+for entry in "${disks[@]}"; do
+  IFS='|' read -r name size model <<< "$entry"
+  menu+=("$name" "$size $model")
+done
+
+target="$(dialog --stdout --title "Choose installation disk" --menu \
+  "Choose the disk to install Lyd CachyOS to. Its existing contents will be erased." \
+  18 76 8 "${menu[@]}")" || exit 0
+
+dialog --title "Confirm disk erase" --yesno \
+  "The selected disk is: $target\n\nInstalling will erase the selected disk and replace its partition layout. This cannot be undone.\n\nContinue?" \
+  12 76 || exit 0
+
+dialog --title "Pulling Lyd CachyOS" --infobox \
+  "Downloading $IMAGE_REF. This may take several minutes." 6 72
+podman pull "$IMAGE_REF" || die "Could not download $IMAGE_REF. Check the network and image visibility."
+
+dialog --title "Installing Lyd CachyOS" --infobox \
+  "Installing to $target. Do not power off the computer." 6 72
+
+podman run --rm --privileged --pid=host --ipc=host \
+  -v /dev:/dev \
+  -v /var/lib/containers:/var/lib/containers \
+  --security-opt label=type:unconfined_t \
+  "$IMAGE_REF" bootc install to-disk --wipe "$target" \
+  || die "Installation failed. Review the console output and try again."
+
+dialog --title "Installation complete" --msgbox \
+  "Lyd CachyOS has been installed to $target. Remove the installer media and reboot." \
+  8 72

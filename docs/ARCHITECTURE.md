@@ -1,31 +1,42 @@
 # Architecture
 
-The project is a modular CachyOS port of lyd-arch.
+Lyd CachyOS is transitioning from a mutable CachyOS setup utility to an
+image-based operating system built and updated with bootc.
 
-## Installed layout
+## System image
 
-- `/usr/bin/lyd`: dispatcher
-- `/usr/bin/lydm`: management alias
-- `/usr/bin/lydcachyos`: compatibility alias
-- `/usr/lib/lyd/core.sh`: CachyOS guard, pacman helpers and shared functions
-- `/usr/lib/lyd/setup.sh`: setup features
-- `/usr/lib/lyd/theme.sh`: pinned Mystical theme integration
-- `/usr/lib/lyd/manage.sh`: interactive management menu
+- `image/Containerfile`: OCI bootable image recipe.
+- `image/packages.txt`: package manifest.
+- `image/files/usr/bin/lyd`: bootc-aware system management CLI.
+- `docs/BOOTC.md`: build, update and installer design.
 
-## Design differences from lyd-arch
+The initial image derives from the community-maintained
+`ghcr.io/bootcrew/arch-bootc` base, then configures the official CachyOS
+package repository and desktop packages. This is experimental community
+integration, not an official CachyOS bootc product. The CachyOS kernel and
+initramfs integration remains a validation task.
 
-CachyOS is explicitly detected before system modifications. Pacman is used for package operations. The project avoids editing CachyOS repository configuration, kernel choices or bootloader configuration. Lyd Atomic bootc image operations are excluded.
+## Image lifecycle
 
-## Power management
+The OCI image is the source of truth for the host's image-managed filesystem.
+GitHub Actions builds and publishes it to GHCR. Installed systems use bootc
+to stage updates and roll back to a previous deployment.
 
-The `lyd setup tuned enable` feature installs CachyOS's `tuned-cachy` and `tuned-cachy-ppd` packages, disables the original `power-profiles-daemon` service, and enables `tuned.service` plus `tuned-ppd.service`. The compatibility daemon retains the Power Profiles D-Bus interface used by KDE. `lyd setup tuned disable` stops both TuneD services; it does not reinstall the original daemon.
+The Lyd CLI provides a concise interface to bootc status, upgrade, rollback
+and reboot. The former mutable setup scripts are not installed in the immutable
+host image because package installation and arbitrary host mutations do not
+fit its image-managed lifecycle.
 
-## Safety
+## Installer
 
-- Plasma restore creates a timestamped backup.
-- Service disable operations preserve persistent user data.
-- FileBrowser Quantum runs rootlessly and binds only to localhost by default; its home-folder source is read/write.
-- The FileBrowser user service uses systemd lingering so it is independent of the active Plasma or Gamescope session.
-- The Mystical theme uses a pinned upstream theme commit. The SDDM theme is copied from the installed Breeze greeter and selected as `lyd-mystical`.
-- The systemd-boot menu itself is not themeable; only the kernel's Plymouth splash parameter is added to standard Type #1 entries, with backups. UKI entries are left alone.
-- AUR installation requires an existing paru/yay helper; no helper is bootstrapped.
+The Archiso profile in `installer/` builds a live environment. It pulls the
+published OCI image and invokes `bootc install to-disk` only after the user
+selects a target disk and confirms that it may be erased. The
+`Build installer ISO` workflow uploads the ISO as an Actions artifact and
+attaches it to GitHub Releases.
+
+## Validation status
+
+The initial repository foundation has not yet been validated by a completed
+GHCR build, VM boot, update or rollback test. Do not treat it as a stable
+release until those checks pass.

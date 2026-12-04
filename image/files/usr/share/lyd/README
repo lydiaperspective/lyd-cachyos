@@ -1,0 +1,8 @@
+Lyd CachyOS bootc image
+
+The /usr/bin/lyd command provides a small interface to bootc:
+status, update, rollback, reboot and version.
+
+System software is shipped in the OCI image. Do not use pacman to modify
+the deployed /usr tree. Use Flatpak or Distrobox for independently managed
+applications, or update the image definition and publish a new image.

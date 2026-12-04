@@ -7,6 +7,11 @@ done
 source "$LIBDIR/core.sh"
 source "$LIBDIR/setup.sh"
 source "$LIBDIR/manage.sh"
+if [[ "$(basename -- "$0")" == "lydm" ]]; then
+  shift || true
+  manage_main "$@"
+  exit $?
+fi
 cmd="${1:-help}"
 case "$cmd" in
  setup) shift; setup_main "$@" ;;

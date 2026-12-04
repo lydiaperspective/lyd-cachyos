@@ -1,14 +1,39 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-DEFAULT_IMAGE_REF="$(cat /etc/lyd/installer-image 2>/dev/null || true)"
-IMAGE_REF="${LYD_IMAGE_REF:-${DEFAULT_IMAGE_REF:-ghcr.io/lydiaperspective/lyd-cachyos:latest}}"
-
+VARIANTS_FILE="/etc/lyd/variants.conf"
 die() { dialog --title "Lyd CachyOS installer" --msgbox "$1" 8 70; exit 1; }
 
 [[ $EUID -eq 0 ]] || die "Run this installer as root."
 command -v dialog >/dev/null 2>&1 || die "The dialog program is required."
 command -v podman >/dev/null 2>&1 || die "Podman is required."
+[[ -r "$VARIANTS_FILE" ]] || die "The installer variant list is missing."
+
+variant_ids=()
+variant_images=()
+variant_menu=()
+while IFS='|' read -r id label description image_ref; do
+  [[ -z "${id:-}" || "$id" == \#* ]] && continue
+  [[ -n "${label:-}" && -n "${image_ref:-}" ]] || continue
+  variant_ids+=("$id")
+  variant_images+=("$image_ref")
+  variant_menu+=("$id" "$label — $description")
+done < "$VARIANTS_FILE"
+
+(("${#variant_ids[@]}")) || die "No installable system images are configured."
+
+selected="$(dialog --stdout --title "Choose Lyd CachyOS edition" --menu \
+  "Select the edition you want to install." 16 78 6 "${variant_menu[@]}")" || exit 0
+
+IMAGE_REF=""
+for i in "${!variant_ids[@]}"; do
+  if [[ "${variant_ids[$i]}" == "$selected" ]]; then
+    IMAGE_REF="${variant_images[$i]}"
+    break
+  fi
+done
+[[ -n "$IMAGE_REF" ]] || die "The selected edition has no image reference."
+IMAGE_REF="${LYD_IMAGE_REF:-$IMAGE_REF}"
 
 if ! systemctl is-active --quiet NetworkManager.service; then
   systemctl start NetworkManager.service || die "Could not start NetworkManager."
@@ -28,8 +53,8 @@ target="$(dialog --stdout --title "Choose installation disk" --menu \
   18 76 8 "${menu[@]}")" || exit 0
 
 dialog --title "Confirm disk erase" --yesno \
-  "The selected disk is: $target\n\nInstalling will erase the selected disk and replace its partition layout. This cannot be undone.\n\nContinue?" \
-  12 76 || exit 0
+  "Edition: $selected\nImage: $IMAGE_REF\n\nSelected disk: $target\n\nInstalling will erase the selected disk and replace its partition layout. This cannot be undone.\n\nContinue?" \
+  14 78 || exit 0
 
 dialog --title "Pulling Lyd CachyOS" --infobox \
   "Downloading $IMAGE_REF. This may take several minutes." 6 72

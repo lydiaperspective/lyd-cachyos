@@ -27,6 +27,8 @@ Run `lydcachyos` directly whenever you want to add another feature. It automatic
     lydcachyos --containers
     lydcachyos --mystic
     lydcachyos --filebrowser-quantum
+    lydcachyos --filebrowser-enable
+    lydcachyos --filebrowser-disable
     lydcachyos --all
 
 The command and its script are installed at:
@@ -43,7 +45,9 @@ Running the installer again updates the installed command. Use `--no-self-instal
 | `--tools` | Install/update the Lyd command-line tools (default) |
 | `--containers` / `--podman` | Install and configure Podman, Distrobox and supporting container tools |
 | `--mystic` / `--theme` | Install the Mystical KDE Plasma theme |
-| `--filebrowser-quantum` / `--filebrowser` | Set up FileBrowser Quantum with rootless Podman and full home-folder access |
+| `--filebrowser-quantum` / `--filebrowser` | Install/configure FileBrowser Quantum with rootless Podman and full home-folder access |
+| `--filebrowser-enable` | Enable and start the FileBrowser Quantum user service |
+| `--filebrowser-disable` | Stop and disable the FileBrowser Quantum user service |
 | `--all` | Install tools, Discover/Flatpak, container tools and Mystical theme |
 | `--containers-only` | Install only the container stack and persistent command |
 | `--no-self-install` | Do not install/update the persistent command |
@@ -86,7 +90,14 @@ The installer prompts twice for the web login password without displaying it. Th
 - A systemd user Quadlet starts the container automatically; user lingering is enabled so it can run after logout and reboot.
 - If subordinate UID/GID ranges are missing, the installer adds them and asks you to log out and back in before rerunning the command.
 
-The service is deliberately bound to localhost. Do not expose this full-home file manager directly to an untrusted network; use a properly secured remote-access or reverse-proxy setup if remote access is needed. Re-running the command updates the account password and refreshes the container definition.
+Control the service without reinstalling it:
+
+    lydcachyos --filebrowser-enable
+    lydcachyos --filebrowser-disable
+
+The user service is enabled under the persistent systemd user manager, with lingering enabled. It has no dependency on Plasma, a graphical login, or Gamescope, so it keeps running when you switch into a Gamescope session and even after logging out. Disabling it stops and disables the service but preserves its data and configuration.
+
+The service is deliberately bound to localhost. Do not expose this full-home file manager directly to an untrusted network; use a properly secured remote-access or reverse-proxy setup if remote access is needed. Re-running the setup command updates the account password and refreshes the container definition.
 
 ## Discover and Flatpak
 

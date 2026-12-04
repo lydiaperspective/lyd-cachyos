@@ -17,7 +17,7 @@ Installs `lyd`, `lydm`, and the backwards-compatible `lydcachyos` alias.
 ```text
 lyd setup system
 lyd setup discover flatpak-only|all
-lyd setup plasma save|load <archive>
+lyd setup plasma save <name>|load <archive>
 lyd setup theme
 lyd setup tuned enable|disable
 lyd setup podman enable|disable

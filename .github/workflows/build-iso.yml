@@ -66,13 +66,13 @@ jobs:
       - name: Prepare ISO build
         run: |
           mkdir -p out installer/airootfs/etc/lyd
-          printf '%s\\n' "$IMAGE_REF" > installer/airootfs/etc/lyd/installer-image
+          printf '%s\n' "$IMAGE_REF" > installer/airootfs/etc/lyd/installer-image
 
       - name: Build bootable Archiso live installer
         run: |
-          docker run --rm --privileged \\
-            -v "$GITHUB_WORKSPACE:/work" \\
-            -w /work \\
+          docker run --rm --privileged \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -w /work \
             archlinux:latest bash -euxo pipefail -c '
               pacman -Syu --noconfirm
               pacman -S --needed --noconfirm archiso

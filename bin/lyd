@@ -16,6 +16,7 @@ cmd="${1:-help}"
 case "$cmd" in
  setup) shift; setup_main "$@" ;;
  manage) shift || true; manage_main "$@" ;;
+ update) shift || true; lyd_update "$@" ;;
  help|-h|--help) lyd_help ;;
  version|-v|--version) printf 'lyd %s\n' "$LYD_VERSION" ;;
  *) lyd_error "Unknown command: $cmd"; lyd_help; exit 2 ;;

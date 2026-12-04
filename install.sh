@@ -72,7 +72,7 @@ if (( EUID != 0 )); then
     echo "sudo is required to install system-wide features." >&2
     exit 1
   }
-  exec sudo -- "$0" "$@"
+  exec sudo -- bash "$0" "$@"
 fi
 
 command -v pacman >/dev/null 2>&1 || {
@@ -140,7 +140,7 @@ install_tools() {
 
   local source="$WORK/atomic"
   local command_name
-  local -a lyd_commands=(lydhelp lydmanage lydm lydev lydsetup lyd-remote)
+  local -a lyd_commands=(lydhelp lydmanage lydev lydsetup lyd-remote)
   for command_name in "${lyd_commands[@]}"; do
     [[ -s "$source/files/system/usr/bin/$command_name" ]] || {
       echo "Required Lyd command is missing from the source archive: $command_name" >&2
@@ -148,6 +148,11 @@ install_tools() {
     }
     install -D -m 0755 "$source/files/system/usr/bin/$command_name" "/usr/local/bin/$command_name"
   done
+  cat > /usr/local/bin/lydm <<'ALIAS'
+#!/usr/bin/env bash
+exec /usr/local/bin/lydmanage "$@"
+ALIAS
+  chmod 0755 /usr/local/bin/lydm
 
   # Install every shared helper used by the Lyd management/setup tools and
   # their optional systemd integrations, preserving data-file permissions.

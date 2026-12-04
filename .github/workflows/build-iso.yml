@@ -71,7 +71,7 @@ jobs:
       - name: Prepare ISO build
         run: |
           mkdir -p out installer/airootfs/etc/lyd
-          printf '%s\n' "$IMAGE_REF" > installer/airootfs/etc/lyd/installer-image
+          awk -F'|' -v image_ref="$IMAGE_REF" 'BEGIN { OFS="|" } /^#/ || NF < 4 { print; next } !updated { $4=image_ref; updated=1 } { print } END { if (!updated) exit 1 }' installer/variants.conf > installer/airootfs/etc/lyd/variants.conf
 
       - name: Build bootable Archiso live installer
         run: |

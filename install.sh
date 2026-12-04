@@ -225,8 +225,6 @@ install_containers() {
   echo
   echo "==> Setting up Podman and Distrobox"
 
-  install_packages podman distrobox buildah skopeo podman-compose fuse-overlayfs slirp4netns passt crun
-
   local target_user="${SUDO_USER:-}"
   if [[ -z "$target_user" || "$target_user" == "root" ]]; then
     echo "Run this option with sudo from your regular desktop account so its rootless Podman setup can be configured." >&2
@@ -234,14 +232,16 @@ install_containers() {
     return 1
   fi
 
-  local passwd_entry
-  passwd_entry="$(getent passwd "$target_user")" || {
+  getent passwd "$target_user" >/dev/null || {
     echo "Could not find the invoking user '$target_user'." >&2
     return 1
   }
-  local target_home target_uid
-  target_home="$(cut -d: -f6 <<<"$passwd_entry")"
-  target_uid="$(cut -d: -f3 <<<"$passwd_entry")"
+
+  install_packages podman distrobox buildah skopeo podman-compose fuse-overlayfs slirp4netns passt crun
+  command -v usermod >/dev/null 2>&1 || {
+    echo "The usermod command is required to configure rootless Podman." >&2
+    return 1
+  }
 
   configure_rootless_subids "$target_user"
 

@@ -18,7 +18,7 @@ usage() {
 Lyd CachyOS setup
 
 Usage:
-  sudo ./install.sh [options]
+  ./install.sh [options]
   lydcachyos [options]
 
 Options:
@@ -35,10 +35,11 @@ By default, the installer installs the Lyd tools, KDE Discover, Flatpak,
 and configures Flathub as a system-wide Flatpak remote. The container stack
 and Mystical theme are opt-in.
 
-After the first run, use the installed command to add features later:
-  sudo lydcachyos --containers
-  sudo lydcachyos --mystic
-  sudo lydcachyos --all
+After the first run, use the installed command directly; it will request
+your sudo password when administrative access is needed:
+  lydcachyos --containers
+  lydcachyos --mystic
+  lydcachyos --all
 USAGE
 }
 
@@ -64,9 +65,14 @@ for arg in "$@"; do
   esac
 done
 
+# Elevate only the installer process. sudo prompts in the terminal and keeps
+# SUDO_USER set to the desktop account for rootless Podman configuration.
 if (( EUID != 0 )); then
-  echo "Run this installer as root, for example: sudo $0 --all" >&2
-  exit 1
+  command -v sudo >/dev/null 2>&1 || {
+    echo "sudo is required to install system-wide features." >&2
+    exit 1
+  }
+  exec sudo -- "$0" "$@"
 fi
 
 command -v pacman >/dev/null 2>&1 || {
@@ -127,28 +133,33 @@ install_tools() {
   echo
   echo "==> Installing Lyd additions tools"
 
-  install_packages curl jq flatpak git rsync unzip zenity tailscale fuse2 fwupd python-aiohttp python-evdev qrencode kmod
+  install_packages sudo curl jq flatpak git rsync unzip zenity tailscale fuse2 fwupd python-aiohttp python-evdev qrencode kmod iproute2
 
   mkdir -p "$WORK/atomic"
   download_archive "$ATOMIC_REPO" "$WORK/atomic/source.tar.gz"
 
   local source="$WORK/atomic"
   local command_name
-  for command_name in lydhelp lydmanage lydev lydsetup lyd-remote; do
+  local -a lyd_commands=(lydhelp lydmanage lydm lydev lydsetup lyd-remote)
+  for command_name in "${lyd_commands[@]}"; do
+    [[ -s "$source/files/system/usr/bin/$command_name" ]] || {
+      echo "Required Lyd command is missing from the source archive: $command_name" >&2
+      exit 1
+    }
     install -D -m 0755 "$source/files/system/usr/bin/$command_name" "/usr/local/bin/$command_name"
   done
 
-  cat > /usr/local/bin/lydm <<'ALIAS'
-#!/usr/bin/env bash
-exec lydmanage "$@"
-ALIAS
-  chmod 0755 /usr/local/bin/lydm
-
+  # Install every shared helper used by the Lyd management/setup tools and
+  # their optional systemd integrations, preserving data-file permissions.
+  [[ -d "$source/files/system/usr/libexec/lyd" ]] || {
+    echo "The Lyd helper directory is missing from the source archive." >&2
+    exit 1
+  }
   install -d -m 0755 /usr/libexec/lyd
-  if [[ -d "$source/files/system/usr/libexec/lyd" ]]; then
-    cp -a "$source/files/system/usr/libexec/lyd/." /usr/libexec/lyd/
-    find /usr/libexec/lyd -type f -exec chmod 0755 {} +
-  fi
+  cp -a "$source/files/system/usr/libexec/lyd/." /usr/libexec/lyd/
+  find /usr/libexec/lyd -type f -exec chmod 0644 {} +
+  [[ ! -f /usr/libexec/lyd/remote-server.py ]] ||
+    chmod 0755 /usr/libexec/lyd/remote-server.py
 
   install -D -m 0644 \
     "$source/files/system/usr/lib/systemd/system/lyd-systemd-daemon-reload.service" \

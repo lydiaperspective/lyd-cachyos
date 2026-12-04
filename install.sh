@@ -12,6 +12,7 @@ INSTALL_DESKTOP=1
 INSTALL_CONTAINERS=0
 INSTALL_MYSTIC=0
 INSTALL_FILEBROWSER=0
+FILEBROWSER_ACTION=""
 INSTALL_SELF=1
 
 usage() {
@@ -29,6 +30,8 @@ Options:
   --mystic, --theme    Install the Mystical KDE Plasma theme
   --filebrowser-quantum Set up FileBrowser Quantum with rootless Podman
   --filebrowser        Alias for --filebrowser-quantum
+  --filebrowser-enable Start and enable the FileBrowser Quantum service
+  --filebrowser-disable Stop and disable the FileBrowser Quantum service
   --all                Install tools, Discover/Flatpak, containers and theme
   --containers-only    Install only the container stack (plus the command)
   --no-self-install    Do not install/update the persistent lydcachyos command
@@ -53,6 +56,14 @@ for arg in "$@"; do
     --containers|--podman) INSTALL_CONTAINERS=1 ;;
     --mystic|--theme) INSTALL_MYSTIC=1 ;;
     --filebrowser-quantum|--filebrowser) INSTALL_FILEBROWSER=1 ;;
+    --filebrowser-enable|--enable-filebrowser)
+      FILEBROWSER_ACTION="enable"
+      INSTALL_TOOLS=0; INSTALL_DESKTOP=0; INSTALL_CONTAINERS=0; INSTALL_MYSTIC=0; INSTALL_FILEBROWSER=0; INSTALL_SELF=0
+      ;;
+    --filebrowser-disable|--disable-filebrowser)
+      FILEBROWSER_ACTION="disable"
+      INSTALL_TOOLS=0; INSTALL_DESKTOP=0; INSTALL_CONTAINERS=0; INSTALL_MYSTIC=0; INSTALL_FILEBROWSER=0; INSTALL_SELF=0
+      ;;
     --all)
       INSTALL_TOOLS=1
       INSTALL_DESKTOP=1
@@ -84,6 +95,11 @@ command -v pacman >/dev/null 2>&1 || {
   echo "This installer targets CachyOS/Arch Linux and requires pacman." >&2
   exit 1
 }
+
+if [[ -n "$FILEBROWSER_ACTION" ]]; then
+  manage_filebrowser_service "$FILEBROWSER_ACTION"
+  exit $?
+fi
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -292,6 +308,47 @@ REGISTRY
   echo "Distrobox uses the installed CachyOS package defaults; the Fedora-specific Lyd Atomic mount patch is not applied."
 }
 
+
+
+manage_filebrowser_service() {
+  local action="$1"
+  local target_user="${SUDO_USER:-}"
+  if [[ -z "$target_user" || "$target_user" == "root" ]]; then
+    echo "Run this command from your regular desktop account." >&2
+    return 1
+  fi
+
+  local passwd_entry target_uid target_home runtime_dir
+  passwd_entry="$(getent passwd "$target_user")" || {
+    echo "Could not find the invoking user '$target_user'." >&2
+    return 1
+  }
+  IFS=: read -r _ _ target_uid _ _ target_home _ <<< "$passwd_entry"
+  runtime_dir="/run/user/$target_uid"
+  if [[ ! -S "$runtime_dir/bus" ]]; then
+    echo "The user's systemd session bus is unavailable. Run this from the logged-in user's session." >&2
+    return 1
+  fi
+
+  run_as_target() {
+    runuser -u "$target_user" -- env \
+      HOME="$target_home" \
+      XDG_RUNTIME_DIR="$runtime_dir" \
+      DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime_dir/bus" \
+      "$@"
+  }
+
+  if [[ "$action" == "enable" ]]; then
+    loginctl enable-linger "$target_user"
+    run_as_target systemctl --user enable --now filebrowser-quantum.service
+    echo "FileBrowser Quantum is enabled and running for $target_user."
+    echo "Its lingering user service remains independent of Plasma and Gamescope sessions."
+  else
+    run_as_target systemctl --user disable --now filebrowser-quantum.service
+    echo "FileBrowser Quantum is stopped and disabled for $target_user."
+    echo "Its data and configuration have been kept."
+  fi
+}
 
 install_filebrowser_quantum() {
   echo

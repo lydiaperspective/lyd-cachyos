@@ -18,3 +18,4 @@ jobs:
           bash -n lib/lyd/theme.sh
           bash -n lib/lyd/manage.sh
           bash -n image/files/usr/bin/lyd
+          bash -n installer/recombine-iso.sh

@@ -1,4 +1,4 @@
-# Desktop environment and core applications
+# KDE desktop and core applications
 plasma-meta
 sddm
 konsole
@@ -18,6 +18,13 @@ haruna
 nano
 fastfetch
 
+# CachyOS system integration
+cachyos-settings
+ananicy-cpp
+ananicy-rules
+tuned-cachy
+tuned-cachy-ppd
+
 # Hardware, networking and desktop integration
 networkmanager
 network-manager-applet
@@ -32,13 +39,10 @@ xdg-user-dirs
 xdg-desktop-portal
 xdg-desktop-portal-kde
 
-# Lyd feature set
-tuned
-tuned-ppd
+# Container tools for independently managed applications
 podman
 podman-compose
 distrobox
-filebrowser
 
 # System utilities
 sudo

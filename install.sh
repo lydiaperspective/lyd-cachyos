@@ -297,7 +297,7 @@ install_filebrowser_quantum() {
   echo
   echo "==> Setting up FileBrowser Quantum (rootless Podman)"
 
-  local target_user="\${SUDO_USER:-}"
+  local target_user="${SUDO_USER:-}"
   if [[ -z "$target_user" || "$target_user" == "root" ]]; then
     echo "Run this option from your regular desktop account; the installer will request sudo when needed." >&2
     return 1

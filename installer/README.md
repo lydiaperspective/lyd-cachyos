@@ -6,9 +6,10 @@ ISO does not embed a second copy of the operating system.
 
 ## Build
 
-Run the **Build installer ISO** workflow from GitHub Actions. A manual run
-produces an Actions artifact. Publishing a GitHub Release also attaches the
-ISO to that release.
+The **Build installer ISO** workflow automatically publishes each successful
+build to the **Latest Installer ISO** prerelease. The release includes the ISO
+and its SHA-256 checksum. If the ISO exceeds the release upload size threshold,
+it is uploaded as numbered parts alongside `recombine-iso.sh`.
 
 ## Install
 
@@ -22,6 +23,11 @@ and run:
 The installer lists detected disks and requires a separate confirmation
 before it invokes bootc's disk installation. The selected disk is erased.
 Only use it on a machine and disk where that is intended.
+
+If the ISO was split, download every `.partNNN` file, the matching `.sha256`
+file, and `recombine-iso.sh` into the same directory. Run `bash recombine-iso.sh`;
+it joins the parts and verifies the reconstructed ISO before offering to remove
+the parts, checksum file, and script.
 
 The default image is
 `ghcr.io/lydiaperspective/lyd-cachyos:latest`. The workflow can override

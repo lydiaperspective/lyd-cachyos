@@ -1,0 +1,43 @@
+# Lyd CachyOS bootc image.
+# The Arch bootc base supplies the composefs/bootc boot plumbing; this layer
+# switches package management to the official CachyOS repositories.
+FROM ghcr.io/bootcrew/arch-bootc:latest
+
+LABEL org.opencontainers.image.title="Lyd CachyOS"
+LABEL org.opencontainers.image.description="A KDE desktop operating system built from CachyOS packages and managed with bootc."
+LABEL org.opencontainers.image.source="https://github.com/lydiaperspective/lyd-cachyos"
+LABEL containers.bootc="1"
+
+# Configure the official CachyOS package repositories and signing key.
+# The signing key fingerprint is verified by the CachyOS project documentation.
+RUN pacman -Syu --noconfirm && \
+    pacman -S --needed --noconfirm pacman-contrib git openssh sudo curl && \
+    curl --fail --location --silent --show-error \
+      https://raw.githubusercontent.com/CachyOS/CachyOS-PKGBUILDS/master/cachyos-mirrorlist/cachyos-mirrorlist \
+      --output /etc/pacman.d/cachyos-mirrorlist && \
+    pacman-key --init && \
+    pacman-key --recv-keys F3B607488DB35A47 --keyserver keyserver.ubuntu.com && \
+    pacman-key --lsign-key F3B607488DB35A47 && \
+    printf '\n[cachyos]\nInclude = /etc/pacman.d/cachyos-mirrorlist\n' >> /etc/pacman.conf && \
+    pacman -Sy --noconfirm && \
+    pacman -S --needed --noconfirm cachyos-keyring cachyos-mirrorlist cachyos-hooks && \
+    pacman -Syu --noconfirm
+
+# The package list is deliberately kept separate from the image recipe.
+COPY packages.txt /tmp/lyd-packages.txt
+RUN pacman -S --needed --noconfirm $(grep -Ev '^[[:space:]]*(#|$)' /tmp/lyd-packages.txt) && \
+    pacman -Scc --noconfirm && \
+    rm -f /tmp/lyd-packages.txt
+
+# Add the Lyd image-management command. Mutable pacman setup actions from the
+# former utility are intentionally not exposed on the immutable host.
+COPY files/ /
+RUN chmod 0755 /usr/bin/lyd && \
+    install -d -m 0755 /usr/share/lyd && \
+    printf '%s\n' "${LYD_VERSION:-0.4.0-bootc}" > /usr/share/lyd/version
+
+# Enable the desktop and basic host services in the bootable image.
+RUN systemctl enable NetworkManager.service sddm.service bluetooth.service \
+      systemd-timesyncd.service fstrim.timer
+
+RUN bootc container lint

@@ -53,7 +53,7 @@ PLASMA_PATHS=(.config/kdeglobals .config/kwinrc .config/kwinrulesrc .config/plas
 setup_plasma(){
  require_user || return 1
  local action="${1:-}" file="${2:-}" p found=()
- [[ -n "$file" ]] || { lyd_error "Usage: lyd setup plasma save|load <archive>"; return 2; }
+ [[ -n "$file" ]] || { lyd_error "Usage: lyd setup plasma save <name>|load <archive>"; return 2; }
  [[ "$file" == */* ]] || file="$HOME/$file"
  case "$action" in
   save)

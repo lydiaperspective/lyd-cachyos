@@ -1,0 +1,19 @@
+name: Shell checks
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Bash syntax
+        run: |
+          bash -n install.sh
+          bash -n bin/lyd
+          bash -n lib/lyd/core.sh
+          bash -n lib/lyd/setup.sh
+          bash -n lib/lyd/theme.sh
+          bash -n lib/lyd/manage.sh

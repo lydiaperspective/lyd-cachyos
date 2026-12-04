@@ -376,7 +376,7 @@ install_filebrowser_quantum() {
   install -d -m 0700 -o "$target_uid" -g "$target_gid" "$data_dir" "$quadlet_dir"
   cat > "$config_file" <<CONFIG
 http:
-  address: 0.0.0.0
+  listen: "0.0.0.0"
   port: 80
 server:
   database:
@@ -387,6 +387,12 @@ server:
       name: Home
       config:
         defaultEnabled: true
+        defaultPermissions:
+          view: true
+          download: true
+          modify: true
+          create: true
+          delete: true
 auth:
   adminUsername: "$target_user"
   methods:

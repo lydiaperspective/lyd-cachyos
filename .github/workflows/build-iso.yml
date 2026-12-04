@@ -1,6 +1,11 @@
 name: Build installer ISO
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "installer/**"
+      - ".github/workflows/build-iso.yml"
   workflow_dispatch:
     inputs:
       image_ref:

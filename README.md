@@ -132,10 +132,9 @@ The optional theme installation includes:
 - Konsole colour scheme and profile
 - System-wide KDE defaults while retaining Breeze Dark icons and Breeze cursors
 - Matching Breeze SDDM background when the Breeze SDDM theme is installed
-- Animated Mystical Plymouth boot splash with the lunar-phase animation
-- Mystical Limine menu wallpaper and matching plum, lavender, and antique-gold colours when a Limine configuration is detected
+- Animated Mystical Plymouth boot splash with the lunar-phase animation for systemd-boot
 
-The boot setup installs Plymouth assets, selects the Mystical splash, adds the Plymouth mkinitcpio hook after `udev` or `systemd` when a supported, unencrypted hook layout is detected, and rebuilds the initramfs. For Limine, it also adds the `splash` kernel flag, installs the wallpaper on the same filesystem as the active Limine configuration, and applies the theme settings at the top of that configuration. Existing boot entries and unrelated settings are preserved. Encrypted-root hook layouts are left unchanged so the existing unlock path is not disrupted; those systems may need a manually configured Plymouth encryption hook. If no Limine configuration is found, the installer still installs the Plymouth splash and leaves the bootloader configuration alone.
+The boot setup installs Plymouth assets, selects the Mystical splash, adds the Plymouth mkinitcpio hook after `udev` or `systemd` when a supported, unencrypted hook layout is detected, and rebuilds the initramfs. For systemd-boot, it adds the `splash` kernel option to standard loader entries and to `/etc/kernel/cmdline` when that file exists (commonly used for UKI generation). Existing loader-entry options are preserved. Encrypted-root hook layouts are left unchanged so the existing unlock path is not disrupted; those systems may need a manually configured Plymouth encryption hook. systemd-boot does not support custom menu wallpapers, fonts, or colour themes, so its text menu remains unchanged; the Mystical animation appears during the graphical boot splash.
 
 ## Notes
 

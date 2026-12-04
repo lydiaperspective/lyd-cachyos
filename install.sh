@@ -648,6 +648,36 @@ LIMINE_THEME
   else
     echo "Warning: neither limine-mkinitcpio nor mkinitcpio is available; rebuild the initramfs before rebooting." >&2
   fi
+
+  # limine-mkinitcpio may regenerate its menu file, so re-apply the theme
+  # block afterward to keep the wallpaper and palette in the final config.
+  if [[ -n "$limine_conf" && -f "$limine_conf" ]]; then
+    config_tmp="$(mktemp)"
+    awk '
+      /^# BEGIN LYD MYSTICAL LIMINE THEME$/ { skip=1; next }
+      /^# END LYD MYSTICAL LIMINE THEME$/ { skip=0; next }
+      !skip { print }
+    ' "$limine_conf" > "$config_tmp"
+    {
+      cat <<LIMINE_THEME
+# BEGIN LYD MYSTICAL LIMINE THEME
+wallpaper: $limine_image_uri
+wallpaper_style: stretched
+backdrop: 21152E
+interface_branding: LYD ARK LINUX
+interface_branding_colour: D7C8E8
+interface_help_colour: B69A55
+interface_help_colour_bright: 9874C4
+term_background: 8021152E
+term_foreground: D7C8E8
+term_foreground_bright: E9E1D5
+# END LYD MYSTICAL LIMINE THEME
+
+LIMINE_THEME
+      cat "$config_tmp"
+    } > "$limine_conf"
+    rm -f "$config_tmp"
+  fi
 }
 
 install_mystic() {

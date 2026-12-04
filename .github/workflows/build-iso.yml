@@ -1,0 +1,51 @@
+name: Build installer ISO
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_ref:
+        description: OCI image reference embedded as the installer's default target
+        required: false
+        default: ghcr.io/lydiaperspective/lyd-cachyos:latest
+  release:
+    types: [published]
+
+jobs:
+  build-iso:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build Archiso live installer
+        env:
+          IMAGE_REF: ${{ inputs.image_ref || 'ghcr.io/lydiaperspective/lyd-cachyos:latest' }}
+        run: |
+          mkdir -p out
+          docker run --rm --privileged \
+            -e IMAGE_REF="$IMAGE_REF" \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -w /work \
+            archlinux:latest bash -euxo pipefail -c '
+              pacman -Syu --noconfirm
+              pacman -S --needed --noconfirm archiso
+              chmod 0755 installer/profiledef.sh installer/airootfs/root/lyd-install
+              mkarchiso -v -w /tmp/lyd-work -o /work/out /work/installer
+            '
+
+      - name: Upload ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lyd-cachyos-installer-iso
+          path: out/*.iso
+          if-no-files-found: error
+
+      - name: Attach ISO to GitHub Release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*.iso
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+LIBDIR=/usr/lib/lyd
+for f in core.sh setup.sh manage.sh; do
+  [[ -r "$LIBDIR/$f" ]] || { echo "lyd is incomplete; reinstall from the repository." >&2; exit 1; }
+done
+source "$LIBDIR/core.sh"
+source "$LIBDIR/setup.sh"
+source "$LIBDIR/manage.sh"
+cmd="${1:-help}"
+case "$cmd" in
+ setup) shift; setup_main "$@" ;;
+ manage) shift || true; manage_main "$@" ;;
+ help|-h|--help) lyd_help ;;
+ version|-v|--version) printf 'lyd %s\n' "$LYD_VERSION" ;;
+ *) lyd_error "Unknown command: $cmd"; lyd_help; exit 2 ;;
+esac

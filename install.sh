@@ -314,7 +314,7 @@ install_filebrowser_quantum() {
     return 1
   }
 
-  install_packages podman
+  install_packages podman passt slirp4netns fuse-overlayfs
   command -v runuser >/dev/null 2>&1 || {
     echo "The runuser command is required." >&2
     return 1

@@ -566,10 +566,14 @@ SVG
   # conventional HOOKS array is present; never rewrite an unknown layout.
   if [[ -f /etc/mkinitcpio.conf ]]; then
     if ! grep -Eq '^HOOKS=.*(^|[[:space:]])plymouth([[:space:]]|[)])' /etc/mkinitcpio.conf; then
-      if grep -Eq '^HOOKS=.*[[:space:]]udev([[:space:]]|[)])' /etc/mkinitcpio.conf; then
+      if grep -Eq '^HOOKS=.*[[:space:]](encrypt|sd-encrypt)([[:space:]]|[)])' /etc/mkinitcpio.conf; then
+        echo "Warning: encrypted-root hooks were detected. Left HOOKS unchanged to avoid disrupting the unlock prompt; configure the appropriate Plymouth encryption hook manually." >&2
+      elif grep -Eq '^HOOKS=.*[[:space:]]udev([[:space:]]|[)])' /etc/mkinitcpio.conf; then
         perl -0pi -e 's/(^HOOKS=\([^)]*\budev\b)/$1 plymouth/m' /etc/mkinitcpio.conf
+      elif grep -Eq '^HOOKS=.*[[:space:]]systemd([[:space:]]|[)])' /etc/mkinitcpio.conf; then
+        perl -0pi -e 's/(^HOOKS=\([^)]*\bsystemd\b)/$1 plymouth/m' /etc/mkinitcpio.conf
       else
-        echo "Warning: no standard udev hook was found in /etc/mkinitcpio.conf; left HOOKS unchanged." >&2
+        echo "Warning: no supported udev or systemd hook was found in /etc/mkinitcpio.conf; left HOOKS unchanged." >&2
       fi
     fi
   fi

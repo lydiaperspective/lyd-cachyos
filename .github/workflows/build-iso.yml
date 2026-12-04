@@ -129,7 +129,6 @@ jobs:
         with:
           tag_name: ${{ github.event_name == 'release' && github.event.release.tag_name || 'installer-latest' }}
           name: ${{ github.event_name == 'release' && github.event.release.name || 'Latest Installer ISO' }}
-          target_commitish: ${{ github.sha }}
           prerelease: ${{ github.event_name != 'release' }}
           make_latest: false
           overwrite_files: true

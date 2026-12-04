@@ -8,7 +8,7 @@ Clone the repository and run the installer:
 
     git clone https://github.com/lydiaperspective/lyd-cachyos.git
     cd lyd-cachyos
-    sudo bash install.sh
+    bash install.sh
 
 The default installation:
 
@@ -22,11 +22,11 @@ After this first run, the original checkout is no longer needed for normal use.
 
 ## Use the installed command
 
-Run `lydcachyos` with the options below whenever you want to add another feature:
+Run `lydcachyos` directly whenever you want to add another feature. It automatically requests your sudo password when it needs administrative access:
 
-    sudo lydcachyos --containers
-    sudo lydcachyos --mystic
-    sudo lydcachyos --all
+    lydcachyos --containers
+    lydcachyos --mystic
+    lydcachyos --all
 
 The command and its script are installed at:
 
@@ -63,9 +63,9 @@ It also:
 - Sets Docker Hub (`docker.io`) as the default registry for unqualified image names
 - Configures Distrobox to use Podman
 
-Run the option with sudo from your normal desktop account so the script can configure that account for rootless Podman:
+Run the option from your normal desktop account. The command prompts for sudo access, while retaining your desktop-user identity for rootless Podman configuration:
 
-    sudo lydcachyos --containers
+    lydcachyos --containers
 
 The script does not enable the Podman API socket or user services automatically. If subordinate ID ranges are added, log out and back in before creating containers. The Fedora-specific Distrobox mount patch used by Lyd Atomic is intentionally not applied to CachyOS.
 
@@ -77,13 +77,18 @@ The installer adds the Flathub remote but does not install a bundle of applicati
 
 ## Lyd tools
 
-The tools include:
+The installer verifies and installs all six command entry points:
 
 - `lydhelp` — command reference
-- `lydmanage` / `lydm` — system, Flatpak, Podman storage, drive, and Plasma-layout helpers
-- `lydsetup` — system setup helpers
+- `lydmanage` — system management, Flatpak, storage, drive, and Plasma-layout helpers
+- `lydm` — short alias for `lydmanage`
+- `lydsetup` — firewall, Tailscale, network sharing, hostname, and related setup helpers
 - `lydev` — shortcut for the Lyd development Distrobox
 - `lyd-remote` — Lyd HTPC remote helper
+
+It also installs the complete shared `/usr/libexec/lyd` helper directory, the Lyd remote web assets, and the two Lyd systemd unit files. The remote-server helper is marked executable for its systemd service.
+
+Run `lydmanage` and `lydsetup` as your regular desktop user; those tools request sudo for individual administrative actions as needed. Some functions depend on optional services or packages (for example, firewalld, Samba, Cockpit, or bootc) and are only available when those components exist. The bootc image operations remain Lyd Atomic-specific.
 
 Some commands are specific to Lyd Atomic/bootc images. In particular, bootc image update, switch, and rollback operations are not available on a normal CachyOS installation.
 

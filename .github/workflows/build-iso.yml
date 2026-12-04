@@ -124,15 +124,28 @@ jobs:
           echo "Release assets:"
           ls -lh "$assets"
 
-      - name: Attach installer to GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.event_name == 'release' && github.event.release.tag_name || 'installer-latest' }}
-          name: ${{ github.event_name == 'release' && github.event.release.name || 'Latest Installer ISO' }}
-          prerelease: ${{ github.event_name != 'release' }}
-          make_latest: false
-          overwrite_files: true
-          fail_on_unmatched_files: true
-          files: out/release-assets/*
+      - name: Upload assets to GitHub Release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || 'installer-latest' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # The stable installer release is created once. Subsequent builds only
+          # replace its downloadable assets and do not PATCH release metadata.
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" \
+              --title "Latest Installer ISO" \
+              --notes "Automatically updated installer ISO build." \
+              --prerelease
+          fi
+
+          shopt -s nullglob
+          assets=(out/release-assets/*)
+          if (( ${#assets[@]} == 0 )); then
+            echo "No release assets were prepared." >&2
+            exit 1
+          fi
+
+          gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber

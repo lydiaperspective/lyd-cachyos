@@ -198,16 +198,18 @@ AUTOSTART
   local config_dir="$HOME/.config/lyd" bin_dir="$HOME/.local/bin"
   mkdir -p "$config_dir" "$bin_dir"
   cat > "$config_dir/mystic-logo.txt" <<'LOGO'
-        .  *  .       .  *
-          .-""""-.
-        .'  .--.  '.
-       /   /    \   \
-      ;   |  ✦   |   ;
-      |   |      |   |
-      ;    \    /   ;
-       \    '──'   /
-        '.       .'
-          '-...-'
+             .       *
+        *         .
+              .-.
+           .-'   \\
+         .'       \\
+        /          )
+       ;         .'
+       |       .'
+       ;     .'
+        \\  /
+         \\/       *
+      *       .
        L Y D   M Y S T I C
 LOGO
   cat > "$bin_dir/lyd-mystic-banner" <<'BANNER'

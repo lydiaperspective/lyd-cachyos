@@ -517,6 +517,133 @@ QUADLET
   echo "Keep this service bound to localhost unless you deliberately configure secure remote access."
 }
 
+install_mystical_boot_assets() {
+  local theme_source="$1"
+  local plymouth_dir=/usr/share/plymouth/themes/lyd-mystical
+  local asset_dir="$WORK/mystical-boot"
+  local limine_conf=""
+  local limine_mount=""
+  local limine_image_uri=""
+  local config_tmp=""
+  local phase shade_x
+
+  echo
+  echo "==> Installing the Mystical Plymouth boot splash and Limine theme"
+  install_packages plymouth librsvg
+
+  command -v rsvg-convert >/dev/null 2>&1 || {
+    echo "librsvg is installed but rsvg-convert is unavailable." >&2
+    return 1
+  }
+  command -v plymouth-set-default-theme >/dev/null 2>&1 || {
+    echo "The Plymouth theme selector is unavailable; cannot activate the boot splash." >&2
+    return 1
+  }
+
+  install -d -m 0755 "$asset_dir/plymouth" "$plymouth_dir"
+  rsvg-convert -w 180 -h 180 "$theme_source/plymouth/logo.svg" -o "$asset_dir/plymouth/logo.png"
+  for phase in 0 1 2 3 4 5 6 7; do
+    case "$phase" in
+      0) shade_x=50 ;; 1) shade_x=35 ;; 2) shade_x=20 ;; 3) shade_x=5 ;;
+      4) shade_x=-28 ;; 5) shade_x=95 ;; 6) shade_x=80 ;; 7) shade_x=65 ;;
+    esac
+    cat > "$asset_dir/plymouth/moon-$phase.svg" <<SVG
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
+<circle cx="50" cy="50" r="39" fill="#E9E1D5"/>
+<circle cx="$shade_x" cy="50" r="39" fill="#30203F"/>
+<circle cx="50" cy="50" r="39" fill="none" stroke="#B69A55" stroke-width="2"/>
+</svg>
+SVG
+    rsvg-convert -w 100 -h 100 "$asset_dir/plymouth/moon-$phase.svg" -o "$asset_dir/plymouth/moon-$phase.png"
+  done
+  install -m 0644 "$theme_source/plymouth/lyd-mystical.plymouth" "$plymouth_dir/lyd-mystical.plymouth"
+  install -m 0644 "$theme_source/plymouth/lyd-mystical.script" "$plymouth_dir/lyd-mystical.script"
+  install -m 0644 "$asset_dir/plymouth/"*.png "$plymouth_dir/"
+
+  plymouth-set-default-theme lyd-mystical
+
+  # CachyOS uses mkinitcpio. Add the Plymouth hook after udev when a
+  # conventional HOOKS array is present; never rewrite an unknown layout.
+  if [[ -f /etc/mkinitcpio.conf ]]; then
+    if ! grep -Eq '^HOOKS=.*(^|[[:space:]])plymouth([[:space:]]|[)])' /etc/mkinitcpio.conf; then
+      if grep -Eq '^HOOKS=.*[[:space:]]udev([[:space:]]|[)])' /etc/mkinitcpio.conf; then
+        perl -0pi -e 's/(^HOOKS=\([^)]*\budev\b)/$1 plymouth/m' /etc/mkinitcpio.conf
+      else
+        echo "Warning: no standard udev hook was found in /etc/mkinitcpio.conf; left HOOKS unchanged." >&2
+      fi
+    fi
+  fi
+
+  # Apply the wallpaper and palette only when a real Limine config is found.
+  # The image is stored at the root of the volume containing that config.
+  for candidate in \
+    /boot/limine.conf \
+    /boot/limine/limine.conf \
+    /efi/limine.conf \
+    /efi/EFI/BOOT/limine.conf \
+    /boot/EFI/BOOT/limine.conf \
+    /boot/EFI/limine/limine.conf; do
+    if [[ -f "$candidate" ]]; then
+      limine_conf="$candidate"
+      break
+    fi
+  done
+
+  if [[ -n "$limine_conf" ]]; then
+    command -v findmnt >/dev/null 2>&1 || {
+      echo "findmnt is required to safely place the Limine wallpaper." >&2
+      return 1
+    }
+    limine_mount="$(findmnt -T "$limine_conf" -n -o TARGET)"
+    [[ -n "$limine_mount" ]] || {
+      echo "Could not determine the filesystem containing $limine_conf." >&2
+      return 1
+    }
+    rsvg-convert -w 1920 -h 1080 "$theme_source/grub/background.svg" -o "$limine_mount/lyd-mystical-limine.png"
+    limine_image_uri="boot():/lyd-mystical-limine.png"
+    config_tmp="$(mktemp)"
+    awk '
+      /^# BEGIN LYD MYSTICAL LIMINE THEME$/ { skip=1; next }
+      /^# END LYD MYSTICAL LIMINE THEME$/ { skip=0; next }
+      !skip { print }
+    ' "$limine_conf" > "$config_tmp"
+    {
+      cat <<LIMINE_THEME
+# BEGIN LYD MYSTICAL LIMINE THEME
+wallpaper: $limine_image_uri
+wallpaper_style: stretched
+backdrop: 21152E
+interface_branding: LYD ARK LINUX
+interface_branding_colour: D7C8E8
+interface_help_colour: B69A55
+interface_help_colour_bright: 9874C4
+term_background: 8021152E
+term_foreground: D7C8E8
+term_foreground_bright: E9E1D5
+# END LYD MYSTICAL LIMINE THEME
+
+LIMINE_THEME
+      cat "$config_tmp"
+    } > "$limine_conf"
+    rm -f "$config_tmp"
+    echo "Applied the Mystical wallpaper and colour palette to $limine_conf."
+  else
+    echo "No Limine configuration was found; installed Plymouth, but left the bootloader configuration unchanged."
+  fi
+
+  # Regenerate the initramfs using CachyOS's Limine-aware helper when present.
+  if [[ -n "$limine_conf" ]] && command -v limine-mkinitcpio >/dev/null 2>&1; then
+    if [[ -f /etc/default/limine ]] && ! grep -Eq 'KERNEL_CMDLINE\[default\].*splash' /etc/default/limine; then
+      printf '\nKERNEL_CMDLINE[default]+=" splash"\n' >> /etc/default/limine
+    fi
+    limine-mkinitcpio
+  elif command -v mkinitcpio >/dev/null 2>&1; then
+    mkinitcpio -P
+  else
+    echo "Warning: neither limine-mkinitcpio nor mkinitcpio is available; rebuild the initramfs before rebooting." >&2
+  fi
+}
+
 install_mystic() {
   echo
   echo "==> Installing the Mystical KDE theme"
@@ -526,6 +653,11 @@ install_mystic() {
   mkdir -p "$WORK/theme"
   download_archive "$THEME_REPO" "$WORK/theme/source.tar.gz"
   local theme_source="$WORK/theme/themes/mystical"
+
+  [[ -s "$theme_source/plymouth/logo.svg" && -s "$theme_source/plymouth/lyd-mystical.script" && -s "$theme_source/grub/background.svg" ]] || {
+    echo "The Mystical Plymouth or Limine artwork is missing from the downloaded theme." >&2
+    exit 1
+  }
 
   [[ -s "$theme_source/colors/Mystical.colors" ]] || {
     echo "The downloaded Mystical theme is missing its KDE colour scheme." >&2
@@ -607,8 +739,10 @@ SDDM_CONFIG
     echo "Breeze SDDM theme not found; leaving the current login-screen theme unchanged."
   fi
 
-  echo "Installed the Mystical Plasma theme, wallpaper and Konsole profile."
-  echo "GRUB, Plymouth and the bootloader were intentionally left unchanged."
+  install_mystical_boot_assets "$theme_source"
+
+  echo "Installed the Mystical Plasma theme, wallpaper, Konsole profile and Plymouth boot splash."
+  echo "When Limine is installed, its menu receives the Mystical wallpaper and matching purple/lavender palette."
   echo "Log out and back in to apply the system-wide Plasma defaults."
 }
 

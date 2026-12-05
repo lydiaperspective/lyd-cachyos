@@ -46,4 +46,16 @@ RUN chmod 0755 /usr/bin/lyd && \
 RUN systemctl enable NetworkManager.service sddm.service bluetooth.service \
       systemd-timesyncd.service fstrim.timer
 
+# Use bootc's composefs backend. The upstream Arch base is OSTree-backed by
+# default, which cannot use systemd-boot; composefs supports systemd-boot and
+# avoids requiring bootupd's GRUB integration.
+RUN rm -f /usr/lib/ostree/prepare-root.conf /etc/ostree/prepare-root.conf && \
+    install -d -m 0755 /usr/lib/composefs /usr/lib/dracut/dracut.conf.d && \
+    : > /usr/lib/composefs/setup-root-conf.toml && \
+    printf '%s\\n' 'reproducible=yes' 'hostonly=no' 'compress=zstd' 'add_dracutmodules+=" bootc "' \
+      > /usr/lib/dracut/dracut.conf.d/30-lyd-bootc-composefs.conf && \
+    kernel_dir="$(find /usr/lib/modules -mindepth 1 -maxdepth 1 -type d ! -name '*.img' | sort | tail -n 1)" && \
+    test -n "$kernel_dir" && \
+    dracut --force "$kernel_dir/initramfs.img" "$(basename "$kernel_dir")"
+
 RUN bootc container lint

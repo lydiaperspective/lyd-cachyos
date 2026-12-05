@@ -52,6 +52,7 @@ RUN systemctl enable NetworkManager.service sddm.service bluetooth.service \
 RUN rm -f /usr/lib/ostree/prepare-root.conf /etc/ostree/prepare-root.conf && \
     install -d -m 0755 /usr/lib/composefs /usr/lib/dracut/dracut.conf.d && \
     : > /usr/lib/composefs/setup-root-conf.toml && \
+    rm -f /usr/lib/dracut/dracut.conf.d/30-bootcrew-bootc-container-build.conf && \
     printf '%s\\n' 'reproducible=yes' 'hostonly=no' 'compress=zstd' 'add_dracutmodules+=" bootc "' \
       > /usr/lib/dracut/dracut.conf.d/30-lyd-bootc-composefs.conf && \
     kernel_dir="$(find /usr/lib/modules -mindepth 1 -maxdepth 1 -type d ! -name '*.img' | sort | tail -n 1)" && \

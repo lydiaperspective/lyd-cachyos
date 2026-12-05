@@ -155,7 +155,7 @@ if podman --storage-driver=vfs run --rm --privileged --pid=host --ipc=host \
   -v /dev:/dev \
   -v /var/lib/containers:/var/lib/containers \
   --security-opt label=type:unconfined_t \
-  "$IMAGE_REF" bootc install to-disk --wipe "$target" \
+  "$IMAGE_REF" bootc install to-disk --wipe --filesystem btrfs "$target" \
   >> "$INSTALL_LOG" 2>&1; then
   rm -f "$INSTALL_LOG"
 else

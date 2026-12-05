@@ -1,236 +1,112 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-VARIANTS_FILE="/etc/lyd/variants.conf"
-die() { dialog --title "Lyd CachyOS installer" --msgbox "$1" 8 70; exit 1; }
+IMAGE_FILE="/usr/share/lyd/workstation.raw"
+IMAGE_SHA_FILE="${IMAGE_FILE}.sha256"
+IMAGE_SIZE_BYTES=$((16 * 1024 * 1024 * 1024))
+
+die() {
+  dialog --title "Lyd CachyOS installer" --msgbox "$1" 10 76
+  exit 1
+}
 
 [[ $EUID -eq 0 ]] || die "Run this installer as root."
 command -v dialog >/dev/null 2>&1 || die "The dialog program is required."
-command -v podman >/dev/null 2>&1 || die "Podman is required."
-[[ -r "$VARIANTS_FILE" ]] || die "The installer variant list is missing."
+command -v parted >/dev/null 2>&1 || die "GNU Parted is required."
+command -v btrfs >/dev/null 2>&1 || die "Btrfs tools are required."
+[[ -r "$IMAGE_FILE" && -r "$IMAGE_SHA_FILE" ]] || die "The bundled workstation disk image is missing."
 
-variant_ids=()
-variant_images=()
-variant_menu=()
-while IFS='|' read -r id label description image_ref; do
-  [[ -z "${id:-}" || "$id" == \#* ]] && continue
-  [[ -n "${label:-}" && -n "${image_ref:-}" ]] || continue
-  variant_ids+=("$id")
-  variant_images+=("$image_ref")
-  variant_menu+=("$id" "$label — $description")
-done < "$VARIANTS_FILE"
-
-(("${#variant_ids[@]}")) || die "No installable system images are configured."
-
-selected="$(dialog --stdout --title "Choose Lyd CachyOS edition" --menu \
-  "Select the edition you want to install." 16 78 6 "${variant_menu[@]}")" || exit 0
-
-IMAGE_REF=""
-for i in "${!variant_ids[@]}"; do
-  if [[ "${variant_ids[$i]}" == "$selected" ]]; then
-    IMAGE_REF="${variant_images[$i]}"
-    break
-  fi
-done
-[[ -n "$IMAGE_REF" ]] || die "The selected edition has no image reference."
-IMAGE_REF="${LYD_IMAGE_REF:-$IMAGE_REF}"
-
-if ! systemctl is-active --quiet NetworkManager.service; then
-  systemctl start NetworkManager.service || die "Could not start NetworkManager."
-fi
+expected_sha="$(tr -d '[:space:]' < "$IMAGE_SHA_FILE")"
+[[ "$expected_sha" =~ ^[a-fA-F0-9]{64}$ ]] || die "The bundled image checksum file is invalid."
+actual_sha="$(sha256sum "$IMAGE_FILE" | awk '{print $1}')"
+[[ "$actual_sha" == "$expected_sha" ]] || die "The bundled workstation image failed its SHA-256 check."
 
 mapfile -t disks < <(lsblk -dpno NAME,SIZE,TYPE,MODEL | awk '$3 == "disk" { print $1 "|" $2 "|" $4 }')
 (("${#disks[@]}")) || die "No installable disks were detected."
 
+boot_source="$(findmnt -nro SOURCE /run/archiso/bootmnt 2>/dev/null || true)"
+boot_disk=""
+if [[ -n "$boot_source" && "$boot_source" == /dev/* ]]; then
+  boot_parent="$(lsblk -no PKNAME "$boot_source" 2>/dev/null | head -n1 | tr -d ' ')"
+  if [[ -n "$boot_parent" ]]; then
+    boot_disk="/dev/$boot_parent"
+  else
+    boot_disk="$boot_source"
+  fi
+fi
+
 menu=()
 for entry in "${disks[@]}"; do
   IFS='|' read -r name size model <<< "$entry"
+  [[ -n "$boot_disk" && "$name" == "$boot_disk" ]] && continue
+  bytes="$(blockdev --getsize64 "$name" 2>/dev/null || echo 0)"
+  (( bytes >= IMAGE_SIZE_BYTES )) || continue
   menu+=("$name" "$size $model")
 done
 
+(("${#menu[@]}")) || die "No suitable target disk was found. The target must be at least 16 GiB and must not be the installer media."
+
 target="$(dialog --stdout --title "Choose installation disk" --menu \
-  "Choose the disk to install Lyd CachyOS to. Its existing contents will be erased." \
-  18 76 8 "${menu[@]}")" || exit 0
+  "Choose the disk to install Lyd CachyOS to. It must be at least 16 GiB. Its existing contents will be erased." \
+  18 78 8 "${menu[@]}")" || exit 0
 
 dialog --title "Confirm disk erase" --yesno \
-  "Edition: $selected\nImage: $IMAGE_REF\n\nSelected disk: $target\n\nInstalling will erase the selected disk and replace its partition layout. This cannot be undone.\n\nContinue?" \
+  "Lyd CachyOS Workstation will be written to: $target\n\nThe entire selected disk will be overwritten. Existing partitions, files, and operating systems on it will be destroyed.\n\nContinue?" \
   14 78 || exit 0
 
-# VFS storage expands image layers and can exceed Archiso's RAM-backed
-# cowspace. Prefer a user-selected writable USB partition for Podman's store.
-# Never format a partition, and never use the selected installation disk.
-PODMAN_STORAGE_MOUNT=""
-PODMAN_STORAGE_BIND=""
-usb_menu=()
-while read -r part type fstype removable readonly transport mountpoint size; do
-  [[ "$type" == "part" ]] || continue
-  [[ "$fstype" == "ext4" || "$fstype" == "btrfs" || "$fstype" == "xfs" ]] || continue
-  [[ "$readonly" == "0" && -z "$mountpoint" ]] || continue
-  parent_name="$(lsblk -no PKNAME "$part" 2>/dev/null | head -n1)"
-  [[ -n "$parent_name" ]] || continue
-  parent="/dev/$parent_name"
-  [[ "$parent" != "$target" ]] || continue
-  parent_removable="$(lsblk -no RM "$parent" 2>/dev/null | tr -d ' ')"
-  parent_transport="$(lsblk -no TRAN "$parent" 2>/dev/null | tr -d ' ')"
-  [[ "$parent_removable" == "1" || "$parent_transport" == "usb" ]] || continue
-  findmnt -rn -S "$part" >/dev/null 2>&1 && continue
-  usb_menu+=("$part" "$size $fstype USB storage")
-done < <(lsblk -nrpo NAME,TYPE,FSTYPE,RM,RO,TRAN,MOUNTPOINT,SIZE)
-
-if (("${#usb_menu[@]}")); then
-  if dialog --title "Use USB storage for image download?" --yesno \
-    "A separate writable USB partition can hold Podman's image layers and reduce pressure on the 6 GiB RAM-backed cowspace. No partition will be formatted. Select a partition next." 10 78; then
-    storage_partition="$(dialog --stdout --title "Choose temporary USB storage" --menu \
-      "Choose an unmounted ext4, Btrfs, or XFS USB partition. It needs at least 12 GiB free. Existing files will be preserved." \
-      16 78 6 "${usb_menu[@]}")" || exit 0
-    PODMAN_STORAGE_MOUNT="/mnt/lyd-podman-usb"
-    mkdir -p "$PODMAN_STORAGE_MOUNT" /var/lib/containers
-    mount "$storage_partition" "$PODMAN_STORAGE_MOUNT" || die "Could not mount $storage_partition. Nothing was formatted or erased."
-    available_kib="$(df -Pk "$PODMAN_STORAGE_MOUNT" | awk 'NR==2 {print $4}')"
-    if [[ ! "$available_kib" =~ ^[0-9]+$ ]] || (( available_kib < 12582912 )); then
-      umount "$PODMAN_STORAGE_MOUNT" || true
-      die "The selected USB partition has less than 12 GiB free. Use a larger ext4, Btrfs, or XFS partition."
-    fi
-    PODMAN_STORAGE_BIND="$PODMAN_STORAGE_MOUNT/lyd-podman-storage"
-    mkdir -p "$PODMAN_STORAGE_BIND"
-    mount --bind "$PODMAN_STORAGE_BIND" /var/lib/containers || {
-      umount "$PODMAN_STORAGE_MOUNT" || true
-      die "Could not move Podman's storage onto the USB partition."
-    }
-  else
-    dialog --title "Using live-session storage" --msgbox \
-      "Podman will use the live session's 6 GiB cowspace. If the image pull runs out of space again, prepare a separate USB partition and retry." 9 76
-  fi
-else
-  dialog --title "No suitable USB storage found" --msgbox \
-    "No unmounted writable ext4, Btrfs, or XFS USB partition was detected. A USB flashed directly with the ISO may not expose its remaining capacity as writable storage. Podman will use the 6 GiB cowspace. Prepare a separate USB partition with at least 12 GiB free and retry to use disk-backed storage." 11 78
-fi
-
-# Run connectivity checks and retain their output so failures can be diagnosed
-# directly in the installer UI without requiring another TTY.
-PULL_LOG="$(mktemp /tmp/lyd-image-pull.XXXXXX)"
-{
-  echo "Lyd CachyOS image download diagnostics"
-  echo "Image: $IMAGE_REF"
-  echo
-  echo "=== DNS lookup: ghcr.io ==="
-  if getent ahosts ghcr.io; then
-    :
-  else
-    echo "DNS lookup failed: ghcr.io could not be resolved."
-  fi
-  echo
-  echo "=== HTTPS registry connectivity ==="
-  if command -v curl >/dev/null 2>&1; then
-    curl --connect-timeout 10 --max-time 25 -sS -o /dev/null \
-      -w "Registry HTTP status: %{http_code}\\n" https://ghcr.io/v2/ \
-      || echo "HTTPS request failed. Check the VM network, DNS, firewall, or proxy."
-    echo "Note: HTTP 401 from /v2/ is normal for an unauthenticated registry probe."
-  else
-    echo "curl is unavailable; could not test HTTPS connectivity."
-  fi
-} > "$PULL_LOG" 2>&1
-
-# Run Podman directly. The script(1) pseudo-terminal wrapper used by the
-# previous progress display is unreliable in Archiso's dialog session and can
-# report that the command was not executed at all.
-dialog --title "Downloading Lyd CachyOS" --infobox \
-  "Connecting to GHCR and downloading image layers...\n\nThis can take several minutes. Please wait." 8 76
-
-if podman --storage-driver=vfs pull "$IMAGE_REF" >> "$PULL_LOG" 2>&1; then
-  rm -f "$PULL_LOG"
-else
-  pull_status=$?
-  {
-    echo
-    echo "=== Podman pull failed (exit code $pull_status) ==="
-    echo
-    echo "If the error says 'unauthorized', 'denied', or 'requested access',"
-    echo "check that the GHCR package is public:"
-    echo "https://github.com/users/lydiaperspective/packages/container/package/lyd-cachyos"
-    echo
-    echo "If DNS or HTTPS failed, the VM's network connection needs attention."
-    echo
-    echo "=== Available space ==="
-    df -hT
-    echo
-    echo "=== Podman storage mount ==="
-    findmnt -T /var/lib/containers 2>&1 || true
-    df -hT /var/lib/containers 2>&1 || true
-  } >> "$PULL_LOG"
-  dialog --title "Image download failed" --textbox "$PULL_LOG" 22 90
-  rm -f "$PULL_LOG"
-  exit 1
-fi
-
-# Capture the complete install output and storage diagnostics. This makes
-# bootc's actual failure visible in the live installer instead of losing it
-# behind the graphical dialog.
 INSTALL_LOG="$(mktemp /tmp/lyd-install.XXXXXX)"
 {
-  echo "Lyd CachyOS installation diagnostics"
-  echo "Image: $IMAGE_REF"
-  echo "Target disk: $target"
+  echo "Lyd CachyOS offline installation"
+  echo "Image: $IMAGE_FILE"
+  echo "SHA-256: $actual_sha"
+  echo "Target: $target"
   echo
-  echo "=== Target disk capacity ==="
-  lsblk -b -dn -o NAME,SIZE,MODEL "$target" 2>&1 || true
+  echo "=== Target capacity ==="
+  lsblk -b -dn -o NAME,SIZE,MODEL "$target"
   echo
-  echo "=== Available live-session space before install ==="
-  df -h
-  echo
-  echo "=== Pulled image size ==="
-  podman --storage-driver=vfs image inspect --format '{{.Size}} bytes' "$IMAGE_REF" 2>&1 || true
-  echo
-  echo "=== bootc install output ==="
+  echo "=== Writing prepared disk image ==="
 } > "$INSTALL_LOG"
 
 dialog --title "Installing Lyd CachyOS" --infobox \
-  "Installing to $target. Do not power off the computer." 6 72
+  "Writing the prepared workstation image to $target.\n\nThis can take several minutes. Do not power off the computer." 8 76
 
-if podman --storage-driver=vfs run --rm --privileged --pid=host --ipc=host \
-  -v /dev:/dev \
-  -v /var/lib/containers:/var/lib/containers \
-  --security-opt label=type:unconfined_t \
-  "$IMAGE_REF" bootc install to-disk --wipe --filesystem btrfs "$target" \
-  >> "$INSTALL_LOG" 2>&1; then
-  if [[ -n "$PODMAN_STORAGE_BIND" ]]; then
-    umount /var/lib/containers || true
-    umount "$PODMAN_STORAGE_MOUNT" || true
-  fi
-  rm -f "$INSTALL_LOG"
+if dd if="$IMAGE_FILE" of="$target" bs=16M status=progress conv=fsync >> "$INSTALL_LOG" 2>&1; then
+  :
 else
-  install_status=$?
-  {
-    echo
-    echo "=== Installation failed (exit code $install_status) ==="
-    echo
-    echo "=== Filesystem space after failure ==="
-    df -hT 2>&1 || true
-    echo
-    echo "=== Filesystem inode availability ==="
-    df -i 2>&1 || true
-    echo
-    echo "=== Installer storage mount ==="
-    findmnt -T /var/lib/containers 2>&1 || true
-    echo
-    echo "=== Podman storage usage ==="
-    podman --storage-driver=vfs system df 2>&1 || true
-    du -sh /var/lib/containers/storage 2>&1 || true
-    echo
-    echo "=== Target disk and partition state ==="
-    lsblk -b -o NAME,SIZE,FSTYPE,TYPE,MOUNTPOINTS "$target" 2>&1 || true
-    echo
-    echo "=== Target disk capacity in human-readable units ==="
-    lsblk -o NAME,SIZE,TYPE,MODEL "$target" 2>&1 || true
-    echo
-    echo "Use the filesystem and mount information above to identify whether"
-    echo "the live installer storage or the target disk ran out of space."
-  } >> "$INSTALL_LOG"
-  dialog --title "Installation failed" --textbox "$INSTALL_LOG" 24 92
+  status=$?
+  echo "Disk image write failed with exit code $status." >> "$INSTALL_LOG"
+  dialog --title "Installation failed" --textbox "$INSTALL_LOG" 22 90
   rm -f "$INSTALL_LOG"
   exit 1
 fi
 
+# The prepared image has a 16 GiB root partition. Grow it to fill larger
+# destination disks, then let Btrfs use the newly available space.
+root_part="$(lsblk -nrpo NAME,PARTN,FSTYPE "$target" | awk '$3 == "btrfs" { print $1 "|" $2; exit }')"
+[[ -n "$root_part" ]] || {
+  echo "Could not locate the Btrfs root partition in the written image." >> "$INSTALL_LOG"
+  dialog --title "Installation needs attention" --textbox "$INSTALL_LOG" 22 90
+  rm -f "$INSTALL_LOG"
+  exit 1
+}
+IFS='|' read -r root_partition root_partnum <<< "$root_part"
+[[ "$root_partnum" =~ ^[0-9]+$ ]] || die "Could not determine the root partition number."
+
+parted -s "$target" resizepart "$root_partnum" 100% >> "$INSTALL_LOG" 2>&1
+partprobe "$target" >> "$INSTALL_LOG" 2>&1
+udevadm settle
+mkdir -p /mnt/lyd-root
+mount "$root_partition" /mnt/lyd-root
+btrfs filesystem resize max /mnt/lyd-root >> "$INSTALL_LOG" 2>&1
+umount /mnt/lyd-root
+
+{
+  echo
+  echo "=== Final partition layout ==="
+  lsblk -o NAME,SIZE,FSTYPE,TYPE "$target"
+} >> "$INSTALL_LOG"
+
+rm -f "$INSTALL_LOG"
 dialog --title "Installation complete" --msgbox \
-  "Lyd CachyOS has been installed to $target. Remove the installer media and reboot." \
-  8 72
+  "Lyd CachyOS Workstation has been installed to $target. The Btrfs root filesystem was expanded to use the available space. Remove the installer media and reboot." \
+  9 76

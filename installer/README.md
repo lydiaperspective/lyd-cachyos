@@ -28,6 +28,15 @@ The installer lists detected disks and requires a separate confirmation
 before it invokes bootc's disk installation. The selected disk is erased.
 Only use it on a machine and disk where that is intended.
 
+Before downloading the image, the installer can use a separate unmounted USB
+partition for Podman's image storage. It accepts ext4, Btrfs, or XFS partitions
+with at least 12 GiB free. The installer does not format the partition or erase
+its existing files; it creates a dedicated `lyd-podman-storage` directory.
+A USB flashed directly with the ISO may not expose its unused capacity as a
+writable partition, so this may require preparing a separate data partition
+before booting the installer. If no suitable partition is found, the installer
+falls back to the 6 GiB live-session cowspace.
+
 If the ISO was split, download every `.partNNN` file, the matching `.sha256`
 file, and `recombine-iso.sh` into the same directory. Run `bash recombine-iso.sh`;
 it joins the parts and verifies the reconstructed ISO before offering to remove

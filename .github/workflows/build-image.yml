@@ -15,7 +15,8 @@ on:
     types: [published]
 
 concurrency:
-  group: bootc-image-${{ github.workflow }}-${{ github.ref }}
+  # Push and pull_request runs for the same branch share a group.
+  group: bootc-image-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 env:

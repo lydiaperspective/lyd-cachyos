@@ -1,54 +1,53 @@
 # Lyd CachyOS installer ISO
 
-This Archiso profile creates a small live environment with a text-based
-installer. It downloads the OCI system image from GHCR at install time; the
-ISO does not embed a second copy of the operating system.
-
-The UEFI boot entry sets Archiso's writable overlay upper limit to 6 GiB
-(`cow_spacesize=6G`). This gives Podman more room to download and unpack the
-system image in the live session. Actual use is limited by available memory.
+This Archiso profile creates a self-contained, offline installer for the
+current Lyd CachyOS Workstation image. The ISO includes a prepared raw disk
+image produced from the exact bootc image selected by the ISO build workflow.
+Installation does not pull an image from GHCR and does not require a network
+connection.
 
 ## Build
 
-The **Build installer ISO** workflow automatically publishes each successful
-build to the **Latest Installer ISO** prerelease. The release includes the ISO
-and its SHA-256 checksum. If the ISO exceeds the release upload size threshold,
-it is uploaded as numbered parts alongside `recombine-iso.sh`.
+The **Build installer ISO** workflow:
+
+1. Builds or retrieves the requested workstation OCI image.
+2. Uses `bootc install to-disk --via-loopback` to create a generic 16 GiB
+   Btrfs disk image in CI.
+3. Calculates a SHA-256 checksum and embeds the disk image in the live ISO.
+4. Builds and publishes the ISO as the **Latest Installer ISO** prerelease.
+
+The prepared disk image is compressed as part of the Archiso live root
+filesystem. The installer verifies its checksum before writing it.
 
 ## Install
 
-Boot the ISO, connect to the network, log in as root in the live environment,
-and run:
+Boot the ISO, log in as root in the live environment, and run:
 
 ```bash
 /root/lyd-install
 ```
 
-The installer lists detected disks and requires a separate confirmation
-before it invokes bootc's disk installation. The selected disk is erased.
-Only use it on a machine and disk where that is intended.
+Choose a target disk of at least 16 GiB. The installer excludes the detected
+installer boot disk when possible, verifies the embedded image, and asks for
+confirmation before overwriting the selected disk. **Every existing partition
+and file on the selected target disk will be destroyed.**
 
-Before downloading the image, the installer can use a separate unmounted USB
-partition for Podman's image storage. It accepts ext4, Btrfs, or XFS partitions
-with at least 12 GiB free. The installer does not format the partition or erase
-its existing files; it creates a dedicated `lyd-podman-storage` directory.
-A USB flashed directly with the ISO may not expose its unused capacity as a
-writable partition, so this may require preparing a separate data partition
-before booting the installer. If no suitable partition is found, the installer
-falls back to the 6 GiB live-session cowspace.
+After writing the prepared disk image, the installer expands the Btrfs root
+partition and filesystem to use the target disk's remaining capacity. No
+second data disk, registry download, Podman image import, or large RAM-backed
+image store is required.
 
-If the ISO was split, download every `.partNNN` file, the matching `.sha256`
-file, and `recombine-iso.sh` into the same directory. Run `bash recombine-iso.sh`;
-it joins the parts and verifies the reconstructed ISO before offering to remove
-the parts, checksum file, and script.
-
-The default image is
-`ghcr.io/lydiaperspective/lyd-cachyos:latest`. The workflow can override
-that reference when manually dispatched.
+If the ISO was split for GitHub Release upload, download every `.partNNN`
+file, the matching `.sha256` file, and `recombine-iso.sh` into the same
+directory. Run `bash recombine-iso.sh`; it joins the parts and verifies the
+reconstructed ISO before offering to remove the parts, checksum file, and
+script.
 
 ## Current limitations
 
-- The installer is text-based; a graphical installer is not included.
-- The image must be publicly pullable from GHCR or registry credentials must
-  be added to the live environment.
-- This profile has not yet been tested in a VM or on physical hardware.
+- This ISO installs the Workstation image only; other variants are not yet
+  included.
+- The prepared raw image is 16 GiB, so the target disk must be at least 16 GiB.
+- The ISO and installation flow have not yet been validated in a VM or on
+  physical hardware. The first successful CI build only validates image
+  generation and ISO assembly, not a completed installation or first boot.

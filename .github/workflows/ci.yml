@@ -19,4 +19,6 @@ jobs:
           bash -n lib/lyd/manage.sh
           bash -n image/files/usr/bin/lyd
           bash -n installer/recombine-iso.sh
-          grep -q 'archiso_loop_mnt' installer/airootfs/etc/mkinitcpio.conf.d/archiso.conf
+          grep -q '^mkinitcpio-archiso
+ installer/packages.x86_64
+grep -q 'HOOKS=(base udev modconf archiso block filesystems)' installer/airootfs/etc/mkinitcpio.conf.d/archiso.conf

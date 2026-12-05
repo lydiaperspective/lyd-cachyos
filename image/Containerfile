@@ -46,7 +46,27 @@ RUN chmod 0755 /usr/bin/lyd && \
 RUN systemctl enable NetworkManager.service sddm.service bluetooth.service \
       systemd-timesyncd.service fstrim.timer
 
-# Keep the upstream Arch bootc base's OSTree prepare-root configuration and
-# dracut integration intact. The Composefs backend is selected at install time;
-# systemd-boot is its supported bootloader and does not require bootupd.
+# The base image builds an initramfs before Lyd adds CachyOS packages.
+# Those package transactions can update the kernel, so rebuild the bootc
+# initramfs against the final kernel after all package installation is done.
+# This follows bootcrew/mono's Arch bootc initramfs recipe.
+RUN install -d -m 0755 /usr/lib/dracut/dracut.conf.d && \
+    printf '%s\\n' \
+      'systemdsystemconfdir=/etc/systemd/system' \
+      'systemdsystemunitdir=/usr/lib/systemd/system' \
+      > /usr/lib/dracut/dracut.conf.d/30-bootcrew-fix-bootc-module.conf && \
+    printf '%s\\n' \
+      'reproducible=yes' \
+      'hostonly=no' \
+      'compress=zstd' \
+      'add_dracutmodules+=" bootc "' \
+      > /usr/lib/dracut/dracut.conf.d/30-bootcrew-bootc-container-build.conf && \
+    module_dir="$(find /usr/lib/modules -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)" && \
+    test -n "$module_dir" && \
+    dracut --force "$module_dir/initramfs.img" && \
+    test -s "$module_dir/initramfs.img"
+
+# Keep the upstream Arch bootc base's OSTree prepare-root configuration.
+# The Composefs backend is selected at install time; systemd-boot is its
+# supported bootloader and does not require bootupd.
 RUN bootc container lint

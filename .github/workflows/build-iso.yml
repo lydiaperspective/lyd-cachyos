@@ -92,6 +92,15 @@ jobs:
           else
             sudo podman pull "$IMAGE_REF"
           fi
+          echo "Inspecting the exact image that will be installed:"
+          sudo podman run --rm "$IMAGE_REF" bash -euc '
+            bootc --version
+            test -f /usr/lib/composefs/setup-root-conf.toml
+            test ! -e /usr/lib/ostree/prepare-root.conf
+            test ! -e /etc/ostree/prepare-root.conf
+            ls -l /usr/lib/composefs/setup-root-conf.toml
+            bootc install to-disk --help | grep -E -- "--composefs-backend|--bootloader"
+          '
           mkdir -p out
           sudo truncate -s 16G out/workstation.raw
           sudo podman run --rm --privileged --pid=host --ipc=host \
@@ -100,7 +109,7 @@ jobs:
             -v /var/lib/containers:/var/lib/containers \
             -v "$GITHUB_WORKSPACE/out:/output" \
             "$IMAGE_REF" \
-            bootc install to-disk --filesystem btrfs --composefs-backend --generic-image \
+            env RUST_LOG=debug bootc install to-disk --composefs-backend --filesystem btrfs --generic-image \
             --via-loopback /output/workstation.raw
           sudo chown "$USER:$USER" out/workstation.raw
           sha256sum out/workstation.raw | awk '{print $1}' > out/workstation.raw.sha256

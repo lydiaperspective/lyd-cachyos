@@ -95,11 +95,12 @@ jobs:
           echo "Inspecting the exact image that will be installed:"
           sudo podman run --rm "$IMAGE_REF" bash -euc '
             bootc --version
-            test -f /usr/lib/composefs/setup-root-conf.toml
-            test ! -e /usr/lib/ostree/prepare-root.conf
-            test ! -e /etc/ostree/prepare-root.conf
-            ls -l /usr/lib/composefs/setup-root-conf.toml
-            bootc install to-disk --help | grep -E -- "--composefs-backend|--bootloader"
+            test -f /usr/lib/ostree/prepare-root.conf
+            grep -Fq "[composefs]" /usr/lib/ostree/prepare-root.conf
+            grep -Fq "enabled = yes" /usr/lib/ostree/prepare-root.conf
+            test ! -e /usr/lib/composefs/setup-root-conf.toml
+            bootc container lint
+            bootc install to-disk --help | grep -E -- "--composefs-backend|--bootloader|--wipe"
           '
           mkdir -p out
           sudo truncate -s 16G out/workstation.raw
@@ -109,8 +110,9 @@ jobs:
             -v /var/lib/containers:/var/lib/containers \
             -v "$GITHUB_WORKSPACE/out:/output" \
             "$IMAGE_REF" \
-            env RUST_LOG=debug bootc install to-disk --composefs-backend --filesystem btrfs --generic-image \
-            --via-loopback /output/workstation.raw
+            env RUST_LOG=debug bootc install to-disk --composefs-backend \
+            --via-loopback /output/workstation.raw --filesystem btrfs --generic-image \
+            --wipe --bootloader systemd
           sudo chown "$USER:$USER" out/workstation.raw
           sha256sum out/workstation.raw | awk '{print $1}' > out/workstation.raw.sha256
           install -D -m 0644 out/workstation.raw installer/airootfs/usr/share/lyd/workstation.raw

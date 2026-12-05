@@ -83,7 +83,9 @@ PULL_LOG="$(mktemp /tmp/lyd-image-pull.XXXXXX)"
 
 dialog --title "Pulling Lyd CachyOS" --infobox \
   "Downloading $IMAGE_REF. This may take several minutes." 6 72
-if podman pull "$IMAGE_REF" >> "$PULL_LOG" 2>&1; then
+# The Archiso live root is itself overlayfs. Podman overlay storage cannot
+# stack another overlay mount on top of it, so use the slower VFS driver.
+if podman --storage-driver=vfs pull "$IMAGE_REF" >> "$PULL_LOG" 2>&1; then
   rm -f "$PULL_LOG"
 else
   pull_status=$?
@@ -106,7 +108,7 @@ fi
 dialog --title "Installing Lyd CachyOS" --infobox \
   "Installing to $target. Do not power off the computer." 6 72
 
-podman run --rm --privileged --pid=host --ipc=host \
+podman --storage-driver=vfs run --rm --privileged --pid=host --ipc=host \
   -v /dev:/dev \
   -v /var/lib/containers:/var/lib/containers \
   --security-opt label=type:unconfined_t \

@@ -68,10 +68,34 @@ jobs:
           cache-from: type=gha,scope=lyd-cachyos-image
           cache-to: type=gha,mode=max,scope=lyd-cachyos-image
 
-      - name: Prepare ISO build
+      - name: Install Podman on the runner
         run: |
-          mkdir -p out installer/airootfs/etc/lyd
-          awk -F'|' -v image_ref="$IMAGE_REF" 'BEGIN { OFS="|" } /^#/ || NF < 4 { print; next } !updated { $4=image_ref; updated=1 } { print } END { if (!updated) exit 1 }' installer/variants.conf > installer/airootfs/etc/lyd/variants.conf
+          sudo apt-get update
+          sudo apt-get install -y podman
+
+      - name: Pull workstation image and build a prepared raw disk image
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "$GHCR_TOKEN" | sudo podman login ghcr.io --username "$GHCR_USER" --password-stdin
+          sudo podman pull "$IMAGE_REF"
+          mkdir -p out
+          sudo truncate -s 16G out/workstation.raw
+          sudo podman run --rm --privileged --pid=host --ipc=host \
+            --security-opt label=type:unconfined_t \
+            -v /dev:/dev \
+            -v /var/lib/containers:/var/lib/containers \
+            -v "$GITHUB_WORKSPACE/out:/output" \
+            "$IMAGE_REF" \
+            bootc install to-disk --filesystem btrfs --generic-image \
+            --via-loopback /output/workstation.raw
+          sudo chown "$USER:$USER" out/workstation.raw
+          sha256sum out/workstation.raw | awk '{print $1}' > out/workstation.raw.sha256
+          install -D -m 0644 out/workstation.raw installer/airootfs/usr/share/lyd/workstation.raw
+          install -D -m 0644 out/workstation.raw.sha256 installer/airootfs/usr/share/lyd/workstation.raw.sha256
+          ls -lh out/workstation.raw installer/airootfs/usr/share/lyd/workstation.raw
 
       - name: Build bootable Archiso live installer
         run: |
@@ -131,21 +155,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
-          # The stable installer release is created once. Subsequent builds only
-          # replace its downloadable assets and do not PATCH release metadata.
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release create "$RELEASE_TAG" \
               --title "Latest Installer ISO" \
-              --notes "Automatically updated installer ISO build." \
+              --notes "Automatically updated offline workstation installer ISO." \
               --prerelease
           fi
-
           shopt -s nullglob
           assets=(out/release-assets/*)
           if (( ${#assets[@]} == 0 )); then
             echo "No release assets were prepared." >&2
             exit 1
           fi
-
           gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber

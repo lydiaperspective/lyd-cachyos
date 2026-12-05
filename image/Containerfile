@@ -51,11 +51,11 @@ RUN systemctl enable NetworkManager.service sddm.service bluetooth.service \
 # initramfs against the final kernel after all package installation is done.
 # This follows bootcrew/mono's Arch bootc initramfs recipe.
 RUN install -d -m 0755 /usr/lib/dracut/dracut.conf.d && \
-    printf '%s\\n' \
+    printf '%s\n' \
       'systemdsystemconfdir=/etc/systemd/system' \
       'systemdsystemunitdir=/usr/lib/systemd/system' \
       > /usr/lib/dracut/dracut.conf.d/30-bootcrew-fix-bootc-module.conf && \
-    printf '%s\\n' \
+    printf '%s\n' \
       'reproducible=yes' \
       'hostonly=no' \
       'compress=zstd' \

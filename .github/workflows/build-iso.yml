@@ -22,7 +22,8 @@ on:
     types: [published]
 
 concurrency:
-  group: lyd-installer-iso-${{ github.ref }}
+  # Push and pull_request runs for the same branch share a group.
+  group: lyd-installer-iso-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:

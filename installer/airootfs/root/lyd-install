@@ -164,14 +164,27 @@ else
     echo
     echo "=== Installation failed (exit code $install_status) ==="
     echo
-    echo "=== Space remaining after failure ==="
-    df -h
+    echo "=== Filesystem space after failure ==="
+    df -hT 2>&1 || true
     echo
-    echo "=== Disk and partition state ==="
-    lsblk -o NAME,SIZE,FSTYPE,TYPE,MOUNTPOINTS "$target" 2>&1 || true
+    echo "=== Filesystem inode availability ==="
+    df -i 2>&1 || true
     echo
-    echo "If the error reports insufficient space, increase the VM's target disk"
-    echo "capacity and retry. The installer log above identifies the failing stage."
+    echo "=== Installer storage mount ==="
+    findmnt -T /var/lib/containers 2>&1 || true
+    echo
+    echo "=== Podman storage usage ==="
+    podman --storage-driver=vfs system df 2>&1 || true
+    du -sh /var/lib/containers/storage 2>&1 || true
+    echo
+    echo "=== Target disk and partition state ==="
+    lsblk -b -o NAME,SIZE,FSTYPE,TYPE,MOUNTPOINTS "$target" 2>&1 || true
+    echo
+    echo "=== Target disk capacity in human-readable units ==="
+    lsblk -o NAME,SIZE,TYPE,MODEL "$target" 2>&1 || true
+    echo
+    echo "Use the filesystem and mount information above to identify whether"
+    echo "the live installer storage or the target disk ran out of space."
   } >> "$INSTALL_LOG"
   dialog --title "Installation failed" --textbox "$INSTALL_LOG" 24 92
   rm -f "$INSTALL_LOG"

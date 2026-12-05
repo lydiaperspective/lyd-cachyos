@@ -43,6 +43,9 @@ podman
 podman-compose
 distrobox
 
+# Filesystem tools
+btrfs-progs
+
 # System utilities
 sudo
 git

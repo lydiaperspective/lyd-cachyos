@@ -23,3 +23,6 @@ jobs:
           grep -qx 'mkinitcpio-archiso' installer/packages.x86_64
           grep -qx 'HOOKS=(base udev modconf archiso block filesystems)' installer/airootfs/etc/mkinitcpio.conf.d/archiso.conf
           grep -Fq '["/root/lyd-install"]="0:0:755"' installer/profiledef.sh
+          grep -qx 'btrfs-progs' image/packages.txt
+          grep -Fq 'type = "btrfs"' image/Containerfile
+          grep -Fq -- '--filesystem btrfs' installer/airootfs/root/lyd-install

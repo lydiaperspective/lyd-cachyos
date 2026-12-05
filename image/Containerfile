@@ -38,8 +38,10 @@ RUN pacman -S --needed --noconfirm $(grep -Ev '^[[:space:]]*(#|$)' /tmp/lyd-pack
 # pacman-mutating setup commands are intentionally not shipped on this host.
 COPY files/ /
 RUN chmod 0755 /usr/bin/lyd && \
-    install -d -m 0755 /usr/share/lyd && \
-    printf '%s\n' "0.4.0-bootc" > /usr/share/lyd/version
+    install -d -m 0755 /usr/share/lyd /usr/lib/bootc/install && \
+    printf '%s\n' "0.4.0-bootc" > /usr/share/lyd/version && \
+    printf '%s\n' '[install.filesystem.root]' 'type = "btrfs"' > /usr/lib/bootc/install/50-lyd.toml && \
+    chmod 0644 /usr/lib/bootc/install/50-lyd.toml
 
 RUN systemctl enable NetworkManager.service sddm.service bluetooth.service \
       systemd-timesyncd.service fstrim.timer

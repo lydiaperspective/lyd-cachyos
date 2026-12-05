@@ -81,14 +81,32 @@ PULL_LOG="$(mktemp /tmp/lyd-image-pull.XXXXXX)"
   fi
 } > "$PULL_LOG" 2>&1
 
-dialog --title "Pulling Lyd CachyOS" --infobox \
-  "Downloading $IMAGE_REF. This may take several minutes." 6 72
-# The Archiso live root is itself overlayfs. Podman overlay storage cannot
-# stack another overlay mount on top of it, so use the slower VFS driver.
-if podman --storage-driver=vfs pull "$IMAGE_REF" >> "$PULL_LOG" 2>&1; then
-  rm -f "$PULL_LOG"
+# Podman's native progress display is emitted on a TTY. Give it a pseudo-TTY,
+# then mirror its current-layer percentage into dialog's gauge.
+PULL_TTY_LOG="$(mktemp /tmp/lyd-image-pull-tty.XXXXXX)"
+export IMAGE_REF
+script -q -e -c 'podman --storage-driver=vfs pull "$IMAGE_REF"' "$PULL_TTY_LOG" >/dev/null 2>&1 &
+pull_pid=$!
+pull_percent=0
+while kill -0 "$pull_pid" 2>/dev/null; do
+  # Podman reports per-layer percentages on its TTY progress display.
+  latest_percent="$(grep -aoE '[0-9]{1,3}%' "$PULL_TTY_LOG" 2>/dev/null | tail -n 1 | tr -d '%' || true)"
+  if [[ "$latest_percent" =~ ^[0-9]+$ ]] && (( latest_percent <= 100 )); then
+    pull_percent="$latest_percent"
+  fi
+  {
+    printf '%s\n' "$pull_percent"
+    printf 'Downloading image layers (current layer: %s%%)\n' "$pull_percent"
+    printf 'Image: %s\n' "$IMAGE_REF"
+  } | dialog --title "Downloading Lyd CachyOS" --gauge "" 8 76 0
+  sleep 1
+done
+if wait "$pull_pid"; then
+  cat "$PULL_TTY_LOG" >> "$PULL_LOG"
+  rm -f "$PULL_LOG" "$PULL_TTY_LOG"
 else
   pull_status=$?
+  cat "$PULL_TTY_LOG" >> "$PULL_LOG"
   {
     echo
     echo "=== Podman pull failed (exit code $pull_status) ==="
@@ -99,21 +117,66 @@ else
     echo "https://github.com/users/lydiaperspective/packages/container/package/lyd-cachyos"
     echo
     echo "If DNS or HTTPS failed, the VM's network connection needs attention."
+    echo
+    echo "=== Available space ==="
+    df -h
   } >> "$PULL_LOG"
+  rm -f "$PULL_TTY_LOG"
   dialog --title "Image download failed" --textbox "$PULL_LOG" 22 90
   rm -f "$PULL_LOG"
   exit 1
 fi
 
+# Capture the complete install output and storage diagnostics. This makes
+# bootc's actual failure visible in the live installer instead of losing it
+# behind the graphical dialog.
+INSTALL_LOG="$(mktemp /tmp/lyd-install.XXXXXX)"
+{
+  echo "Lyd CachyOS installation diagnostics"
+  echo "Image: $IMAGE_REF"
+  echo "Target disk: $target"
+  echo
+  echo "=== Target disk capacity ==="
+  lsblk -b -dn -o NAME,SIZE,MODEL "$target" 2>&1 || true
+  echo
+  echo "=== Available live-session space before install ==="
+  df -h
+  echo
+  echo "=== Pulled image size ==="
+  podman --storage-driver=vfs image inspect --format '{{.Size}} bytes' "$IMAGE_REF" 2>&1 || true
+  echo
+  echo "=== bootc install output ==="
+} > "$INSTALL_LOG"
+
 dialog --title "Installing Lyd CachyOS" --infobox \
   "Installing to $target. Do not power off the computer." 6 72
 
-podman --storage-driver=vfs run --rm --privileged --pid=host --ipc=host \
+if podman --storage-driver=vfs run --rm --privileged --pid=host --ipc=host \
   -v /dev:/dev \
   -v /var/lib/containers:/var/lib/containers \
   --security-opt label=type:unconfined_t \
   "$IMAGE_REF" bootc install to-disk --wipe "$target" \
-  || die "Installation failed. Review the console output and try again."
+  >> "$INSTALL_LOG" 2>&1; then
+  rm -f "$INSTALL_LOG"
+else
+  install_status=$?
+  {
+    echo
+    echo "=== Installation failed (exit code $install_status) ==="
+    echo
+    echo "=== Space remaining after failure ==="
+    df -h
+    echo
+    echo "=== Disk and partition state ==="
+    lsblk -o NAME,SIZE,FSTYPE,TYPE,MOUNTPOINTS "$target" 2>&1 || true
+    echo
+    echo "If the error reports insufficient space, increase the VM's target disk"
+    echo "capacity and retry. The installer log above identifies the failing stage."
+  } >> "$INSTALL_LOG"
+  dialog --title "Installation failed" --textbox "$INSTALL_LOG" 24 92
+  rm -f "$INSTALL_LOG"
+  exit 1
+fi
 
 dialog --title "Installation complete" --msgbox \
   "Lyd CachyOS has been installed to $target. Remove the installer media and reboot." \

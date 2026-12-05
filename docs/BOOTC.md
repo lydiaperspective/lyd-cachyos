@@ -28,6 +28,15 @@ The workflow uses the repository-provided GitHub Actions token. Ensure the
 repository's Actions settings allow GitHub Actions to write packages. Make
 the GHCR package public before relying on anonymous pulls from the installer.
 
+## Installed filesystem
+
+The image declares Btrfs as its default bootc root filesystem in
+`/usr/lib/bootc/install/50-lyd.toml`. The live installer also passes
+`--filesystem btrfs` explicitly when running `bootc install to-disk`.
+The image includes `btrfs-progs` so bootc can create the root filesystem.
+This does not change bootc's image-based update or rollback model. Snapper
+and automatic filesystem snapshots are not configured by default.
+
 ## Updating an installed system
 
 The included Lyd command wraps the bootc lifecycle:

@@ -24,6 +24,14 @@ if [[ ! -f "$checksum" ]]; then
   exit 1
 fi
 
+# Release checksum files may contain a path from the CI workspace (for
+# example, out/image.iso). Only the digest is portable across download dirs.
+read -r expected_hash _ < "$checksum" || true
+if [[ ! "$expected_hash" =~ ^[[:xdigit:]]{64}$ ]]; then
+  printf 'Invalid SHA-256 checksum file: %s\n' "$checksum" >&2
+  exit 1
+fi
+
 if [[ -e "$output" ]]; then
   printf 'Output already exists: %s\n' "$output" >&2
   read -r -p 'Replace it? [y/N] ' answer
@@ -42,7 +50,7 @@ mv -- "$output_tmp" "$output"
 trap - EXIT
 
 printf 'Verifying SHA-256 ...\n'
-if ! (cd -- "$SCRIPT_DIR" && sha256sum --check --status -- "$(basename -- "$checksum")"); then
+if ! (cd -- "$SCRIPT_DIR" && printf '%s  %s\n' "$expected_hash" "$(basename -- "$output")" | sha256sum --check --status); then
   printf 'Checksum verification FAILED. The reconstructed ISO may be incomplete or corrupt.\n' >&2
   rm -f -- "$output"
   exit 1

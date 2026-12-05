@@ -2,6 +2,7 @@ base
 linux
 linux-firmware
 archiso
+mkinitcpio-archiso
 bash
 btrfs-progs
 curl

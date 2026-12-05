@@ -5,10 +5,12 @@ on:
     branches: [main]
     paths:
       - "installer/**"
+      - "image/**"
       - ".github/workflows/build-iso.yml"
   pull_request:
     paths:
       - "installer/**"
+      - "image/**"
       - ".github/workflows/build-iso.yml"
   workflow_dispatch:
     inputs:
@@ -60,14 +62,15 @@ jobs:
             echo "System image not found; it will be built and published first."
           fi
 
-      - name: Build and publish missing system image
-        if: steps.image-check.outputs.exists != 'true'
+      - name: Build system image from this revision
+        if: github.event_name == 'push' || github.event_name == 'pull_request' || steps.image-check.outputs.exists != 'true'
         uses: docker/build-push-action@v6
         with:
           context: ./image
           file: ./image/Containerfile
           platforms: linux/amd64
-          push: true
+          push: ${{ github.event_name != 'pull_request' }}
+          load: ${{ github.event_name == 'pull_request' }}
           tags: ${{ env.IMAGE_REF }}
           cache-from: type=gha,scope=lyd-cachyos-image
           cache-to: type=gha,mode=max,scope=lyd-cachyos-image
@@ -84,7 +87,11 @@ jobs:
         run: |
           set -euo pipefail
           echo "$GHCR_TOKEN" | sudo podman login ghcr.io --username "$GHCR_USER" --password-stdin
-          sudo podman pull "$IMAGE_REF"
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            docker save "$IMAGE_REF" | sudo podman load
+          else
+            sudo podman pull "$IMAGE_REF"
+          fi
           mkdir -p out
           sudo truncate -s 16G out/workstation.raw
           sudo podman run --rm --privileged --pid=host --ipc=host \
@@ -93,7 +100,7 @@ jobs:
             -v /var/lib/containers:/var/lib/containers \
             -v "$GITHUB_WORKSPACE/out:/output" \
             "$IMAGE_REF" \
-            bootc install to-disk --filesystem btrfs --generic-image \
+            bootc install to-disk --filesystem btrfs --composefs-backend --generic-image \
             --via-loopback /output/workstation.raw
           sudo chown "$USER:$USER" out/workstation.raw
           sha256sum out/workstation.raw | awk '{print $1}' > out/workstation.raw.sha256

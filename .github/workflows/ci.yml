@@ -26,6 +26,9 @@ jobs:
           grep -Fq 'env RUST_LOG=debug bootc install to-disk --composefs-backend' .github/workflows/build-iso.yml
           grep -Fq -- '--wipe --bootloader systemd' .github/workflows/build-iso.yml
           grep -Fq 'test -f /usr/lib/ostree/prepare-root.conf' .github/workflows/build-iso.yml
+          grep -Fq 'dracut --force "$module_dir/initramfs.img"' image/Containerfile
+          grep -Fq 'add_dracutmodules+=" bootc "' image/Containerfile
+          grep -Fq 'test -s "$module_dir/initramfs.img"' image/Containerfile
           grep -Fq 'bootc container lint' .github/workflows/build-iso.yml
           grep -Fq -- '--via-loopback /output/workstation.raw' .github/workflows/build-iso.yml
           grep -Fq 'IMAGE_SIZE_BYTES=$((16 * 1024 * 1024 * 1024))' installer/airootfs/root/lyd-install

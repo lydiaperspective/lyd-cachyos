@@ -115,9 +115,19 @@ jobs:
             --wipe --bootloader systemd
           sudo chown "$USER:$USER" out/workstation.raw
           sha256sum out/workstation.raw | awk '{print $1}' > out/workstation.raw.sha256
-          install -D -m 0644 out/workstation.raw installer/airootfs/usr/share/lyd/workstation.raw
-          install -D -m 0644 out/workstation.raw.sha256 installer/airootfs/usr/share/lyd/workstation.raw.sha256
-          ls -lh out/workstation.raw installer/airootfs/usr/share/lyd/workstation.raw
+          # Move, rather than copy, the prepared image: keeping two 16 GiB raw
+          # images on the runner can exhaust the disk before Archiso runs.
+          install -d -m 0755 installer/airootfs/usr/share/lyd
+          mv out/workstation.raw installer/airootfs/usr/share/lyd/workstation.raw
+          mv out/workstation.raw.sha256 installer/airootfs/usr/share/lyd/workstation.raw.sha256
+          chmod 0644 installer/airootfs/usr/share/lyd/workstation.raw installer/airootfs/usr/share/lyd/workstation.raw.sha256
+          # The prepared disk is self-contained; release the OCI image layers
+          # before building the much larger Archiso filesystem.
+          sudo podman rmi "$IMAGE_REF"
+          docker image rm "$IMAGE_REF" || true
+          sudo apt-get clean
+          df -h "$GITHUB_WORKSPACE"
+          ls -lh installer/airootfs/usr/share/lyd/workstation.raw
 
       - name: Build bootable Archiso live installer
         run: |

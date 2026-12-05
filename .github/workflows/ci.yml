@@ -18,7 +18,8 @@ jobs:
           bash -n lib/lyd/theme.sh
           bash -n lib/lyd/manage.sh
           bash -n image/files/usr/bin/lyd
+          bash -n installer/airootfs/root/lyd-install
           bash -n installer/recombine-iso.sh
-          grep -q '^mkinitcpio-archiso
- installer/packages.x86_64
-grep -q 'HOOKS=(base udev modconf archiso block filesystems)' installer/airootfs/etc/mkinitcpio.conf.d/archiso.conf
+          grep -qx 'mkinitcpio-archiso' installer/packages.x86_64
+          grep -qx 'HOOKS=(base udev modconf archiso block filesystems)' installer/airootfs/etc/mkinitcpio.conf.d/archiso.conf
+          grep -Fq '["/root/lyd-install"]="0:0:755"' installer/profiledef.sh

@@ -6,6 +6,10 @@ on:
     paths:
       - "installer/**"
       - ".github/workflows/build-iso.yml"
+  pull_request:
+    paths:
+      - "installer/**"
+      - ".github/workflows/build-iso.yml"
   workflow_dispatch:
     inputs:
       image_ref:
@@ -118,6 +122,7 @@ jobs:
           retention-days: 14
 
       - name: Prepare GitHub Release assets
+        if: github.event_name != 'pull_request'
         shell: bash
         run: |
           set -euo pipefail
@@ -149,6 +154,7 @@ jobs:
           ls -lh "$assets"
 
       - name: Upload assets to GitHub Release
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || 'installer-latest' }}

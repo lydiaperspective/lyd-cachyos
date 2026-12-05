@@ -81,36 +81,19 @@ PULL_LOG="$(mktemp /tmp/lyd-image-pull.XXXXXX)"
   fi
 } > "$PULL_LOG" 2>&1
 
-# Podman's native progress display is emitted on a TTY. Give it a pseudo-TTY,
-# then mirror its current-layer percentage into dialog's gauge.
-PULL_TTY_LOG="$(mktemp /tmp/lyd-image-pull-tty.XXXXXX)"
-export IMAGE_REF
-script -q -e -c 'podman --storage-driver=vfs pull "$IMAGE_REF"' "$PULL_TTY_LOG" >/dev/null 2>&1 &
-pull_pid=$!
-pull_percent=0
-while kill -0 "$pull_pid" 2>/dev/null; do
-  # Podman reports per-layer percentages on its TTY progress display.
-  latest_percent="$(grep -aoE '[0-9]{1,3}%' "$PULL_TTY_LOG" 2>/dev/null | tail -n 1 | tr -d '%' || true)"
-  if [[ "$latest_percent" =~ ^[0-9]+$ ]] && (( latest_percent <= 100 )); then
-    pull_percent="$latest_percent"
-  fi
-  {
-    printf '%s\n' "$pull_percent"
-    printf 'Downloading image layers (current layer: %s%%)\n' "$pull_percent"
-    printf 'Image: %s\n' "$IMAGE_REF"
-  } | dialog --title "Downloading Lyd CachyOS" --gauge "" 8 76 0
-  sleep 1
-done
-if wait "$pull_pid"; then
-  cat "$PULL_TTY_LOG" >> "$PULL_LOG"
-  rm -f "$PULL_LOG" "$PULL_TTY_LOG"
+# Run Podman directly. The script(1) pseudo-terminal wrapper used by the
+# previous progress display is unreliable in Archiso's dialog session and can
+# report that the command was not executed at all.
+dialog --title "Downloading Lyd CachyOS" --infobox \
+  "Connecting to GHCR and downloading image layers...\n\nThis can take several minutes. Please wait." 8 76
+
+if podman --storage-driver=vfs pull "$IMAGE_REF" >> "$PULL_LOG" 2>&1; then
+  rm -f "$PULL_LOG"
 else
   pull_status=$?
-  cat "$PULL_TTY_LOG" >> "$PULL_LOG"
   {
     echo
     echo "=== Podman pull failed (exit code $pull_status) ==="
-    echo "Review the error above."
     echo
     echo "If the error says 'unauthorized', 'denied', or 'requested access',"
     echo "check that the GHCR package is public:"
@@ -121,7 +104,6 @@ else
     echo "=== Available space ==="
     df -h
   } >> "$PULL_LOG"
-  rm -f "$PULL_TTY_LOG"
   dialog --title "Image download failed" --textbox "$PULL_LOG" 22 90
   rm -f "$PULL_LOG"
   exit 1

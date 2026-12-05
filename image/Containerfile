@@ -18,7 +18,7 @@ RUN pacman -Syu --noconfirm && \
 RUN curl --fail --location --silent --show-error \
       https://raw.githubusercontent.com/CachyOS/CachyOS-PKGBUILDS/master/cachyos-mirrorlist/cachyos-mirrorlist \
       --output /etc/pacman.d/cachyos-mirrorlist && \
-    awk 'BEGIN { added = 0 } /^\\[core\\]/ && !added { print "[cachyos]"; print "Include = /etc/pacman.d/cachyos-mirrorlist"; print ""; added = 1 } { print } END { if (!added) exit 1 }' \
+    awk 'BEGIN { added = 0 } /^\[core\]/ && !added { print "[cachyos]"; print "Include = /etc/pacman.d/cachyos-mirrorlist"; print ""; added = 1 } { print } END { if (!added) exit 1 }' \
       /etc/pacman.conf > /tmp/pacman.conf && \
     install -m 0644 /tmp/pacman.conf /etc/pacman.conf && \
     rm -f /tmp/pacman.conf && \
@@ -39,8 +39,8 @@ RUN pacman -S --needed --noconfirm $(grep -Ev '^[[:space:]]*(#|$)' /tmp/lyd-pack
 COPY files/ /
 RUN chmod 0755 /usr/bin/lyd && \
     install -d -m 0755 /usr/share/lyd /usr/lib/bootc/install && \
-    printf '%s\\n' "0.4.0-bootc" > /usr/share/lyd/version && \
-    printf '%s\\n' '[install.filesystem.root]' 'type = "btrfs"' > /usr/lib/bootc/install/50-lyd.toml && \
+    printf '%s\n' "0.4.0-bootc" > /usr/share/lyd/version && \
+    printf '%s\n' '[install.filesystem.root]' 'type = "btrfs"' > /usr/lib/bootc/install/50-lyd.toml && \
     chmod 0644 /usr/lib/bootc/install/50-lyd.toml
 
 RUN systemctl enable NetworkManager.service sddm.service bluetooth.service \

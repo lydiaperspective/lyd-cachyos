@@ -4,6 +4,10 @@ This Archiso profile creates a small live environment with a text-based
 installer. It downloads the OCI system image from GHCR at install time; the
 ISO does not embed a second copy of the operating system.
 
+The UEFI boot entry sets Archiso's writable overlay upper limit to 4 GiB
+(`cow_spacesize=4G`). This gives Podman more room to download and unpack the
+system image in the live session. Actual use is limited by available memory.
+
 ## Build
 
 The **Build installer ISO** workflow automatically publishes each successful

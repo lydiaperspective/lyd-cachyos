@@ -58,12 +58,14 @@ host's image-managed `/usr` tree.
 
 Run **Build installer ISO** from GitHub Actions to create an Archiso live
 installer. A manual run produces an Actions artifact; publishing a GitHub
-Release also attaches the ISO to the release. The live installer downloads
-the OCI image from GHCR and uses a text interface to select a target disk.
-Installations use Btrfs for the root filesystem; bootc continues to manage
+Release also attaches the ISO to the release. The ISO contains a prepared raw disk image generated from the exact bootc
+image built by CI. Installation verifies the embedded checksum and writes the
+image directly to the selected target disk; it does not download or import the
+OCI image in the live environment. The prepared system uses Btrfs and the
+Composefs bootc backend with systemd-boot. Bootc continues to manage
 image-based updates and rollback. Snapper snapshots are not enabled by default.
-It requires explicit confirmation because installation erases the selected
-disk. The ISO and installation path still need VM validation.
+The installer requires explicit confirmation because installation erases the
+selected disk. The ISO and installation path still need VM validation.
 
 ## License
 

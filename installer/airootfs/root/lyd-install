@@ -56,6 +56,56 @@ dialog --title "Confirm disk erase" --yesno \
   "Edition: $selected\nImage: $IMAGE_REF\n\nSelected disk: $target\n\nInstalling will erase the selected disk and replace its partition layout. This cannot be undone.\n\nContinue?" \
   14 78 || exit 0
 
+# VFS storage expands image layers and can exceed Archiso's RAM-backed
+# cowspace. Prefer a user-selected writable USB partition for Podman's store.
+# Never format a partition, and never use the selected installation disk.
+PODMAN_STORAGE_MOUNT=""
+PODMAN_STORAGE_BIND=""
+usb_menu=()
+while read -r part type fstype removable readonly transport mountpoint size; do
+  [[ "$type" == "part" ]] || continue
+  [[ "$fstype" == "ext4" || "$fstype" == "btrfs" || "$fstype" == "xfs" ]] || continue
+  [[ "$readonly" == "0" && -z "$mountpoint" ]] || continue
+  parent_name="$(lsblk -no PKNAME "$part" 2>/dev/null | head -n1)"
+  [[ -n "$parent_name" ]] || continue
+  parent="/dev/$parent_name"
+  [[ "$parent" != "$target" ]] || continue
+  parent_removable="$(lsblk -no RM "$parent" 2>/dev/null | tr -d ' ')"
+  parent_transport="$(lsblk -no TRAN "$parent" 2>/dev/null | tr -d ' ')"
+  [[ "$parent_removable" == "1" || "$parent_transport" == "usb" ]] || continue
+  findmnt -rn -S "$part" >/dev/null 2>&1 && continue
+  usb_menu+=("$part" "$size $fstype USB storage")
+done < <(lsblk -nrpo NAME,TYPE,FSTYPE,RM,RO,TRAN,MOUNTPOINT,SIZE)
+
+if (("${#usb_menu[@]}")); then
+  if dialog --title "Use USB storage for image download?" --yesno \
+    "A separate writable USB partition can hold Podman's image layers and reduce pressure on the 6 GiB RAM-backed cowspace. No partition will be formatted. Select a partition next." 10 78; then
+    storage_partition="$(dialog --stdout --title "Choose temporary USB storage" --menu \
+      "Choose an unmounted ext4, Btrfs, or XFS USB partition. It needs at least 12 GiB free. Existing files will be preserved." \
+      16 78 6 "${usb_menu[@]}")" || exit 0
+    PODMAN_STORAGE_MOUNT="/mnt/lyd-podman-usb"
+    mkdir -p "$PODMAN_STORAGE_MOUNT" /var/lib/containers
+    mount "$storage_partition" "$PODMAN_STORAGE_MOUNT" || die "Could not mount $storage_partition. Nothing was formatted or erased."
+    available_kib="$(df -Pk "$PODMAN_STORAGE_MOUNT" | awk 'NR==2 {print $4}')"
+    if [[ ! "$available_kib" =~ ^[0-9]+$ ]] || (( available_kib < 12582912 )); then
+      umount "$PODMAN_STORAGE_MOUNT" || true
+      die "The selected USB partition has less than 12 GiB free. Use a larger ext4, Btrfs, or XFS partition."
+    fi
+    PODMAN_STORAGE_BIND="$PODMAN_STORAGE_MOUNT/lyd-podman-storage"
+    mkdir -p "$PODMAN_STORAGE_BIND"
+    mount --bind "$PODMAN_STORAGE_BIND" /var/lib/containers || {
+      umount "$PODMAN_STORAGE_MOUNT" || true
+      die "Could not move Podman's storage onto the USB partition."
+    }
+  else
+    dialog --title "Using live-session storage" --msgbox \
+      "Podman will use the live session's 6 GiB cowspace. If the image pull runs out of space again, prepare a separate USB partition and retry." 9 76
+  fi
+else
+  dialog --title "No suitable USB storage found" --msgbox \
+    "No unmounted writable ext4, Btrfs, or XFS USB partition was detected. A USB flashed directly with the ISO may not expose its remaining capacity as writable storage. Podman will use the 6 GiB cowspace. Prepare a separate USB partition with at least 12 GiB free and retry to use disk-backed storage." 11 78
+fi
+
 # Run connectivity checks and retain their output so failures can be diagnosed
 # directly in the installer UI without requiring another TTY.
 PULL_LOG="$(mktemp /tmp/lyd-image-pull.XXXXXX)"
@@ -102,7 +152,11 @@ else
     echo "If DNS or HTTPS failed, the VM's network connection needs attention."
     echo
     echo "=== Available space ==="
-    df -h
+    df -hT
+    echo
+    echo "=== Podman storage mount ==="
+    findmnt -T /var/lib/containers 2>&1 || true
+    df -hT /var/lib/containers 2>&1 || true
   } >> "$PULL_LOG"
   dialog --title "Image download failed" --textbox "$PULL_LOG" 22 90
   rm -f "$PULL_LOG"
@@ -139,6 +193,10 @@ if podman --storage-driver=vfs run --rm --privileged --pid=host --ipc=host \
   --security-opt label=type:unconfined_t \
   "$IMAGE_REF" bootc install to-disk --wipe --filesystem btrfs "$target" \
   >> "$INSTALL_LOG" 2>&1; then
+  if [[ -n "$PODMAN_STORAGE_BIND" ]]; then
+    umount /var/lib/containers || true
+    umount "$PODMAN_STORAGE_MOUNT" || true
+  fi
   rm -f "$INSTALL_LOG"
 else
   install_status=$?

@@ -5,12 +5,9 @@ archiso
 mkinitcpio-archiso
 bash
 btrfs-progs
-curl
 dialog
 dosfstools
-jq
-networkmanager
-podman
+parted
 sudo
 systemd
 util-linux

@@ -56,9 +56,52 @@ dialog --title "Confirm disk erase" --yesno \
   "Edition: $selected\nImage: $IMAGE_REF\n\nSelected disk: $target\n\nInstalling will erase the selected disk and replace its partition layout. This cannot be undone.\n\nContinue?" \
   14 78 || exit 0
 
+# Run connectivity checks and retain their output so failures can be diagnosed
+# directly in the installer UI without requiring another TTY.
+PULL_LOG="$(mktemp /tmp/lyd-image-pull.XXXXXX)"
+{
+  echo "Lyd CachyOS image download diagnostics"
+  echo "Image: $IMAGE_REF"
+  echo
+  echo "=== DNS lookup: ghcr.io ==="
+  if getent ahosts ghcr.io; then
+    :
+  else
+    echo "DNS lookup failed: ghcr.io could not be resolved."
+  fi
+  echo
+  echo "=== HTTPS registry connectivity ==="
+  if command -v curl >/dev/null 2>&1; then
+    curl --connect-timeout 10 --max-time 25 -sS -o /dev/null \
+      -w "Registry HTTP status: %{http_code}\\n" https://ghcr.io/v2/ \
+      || echo "HTTPS request failed. Check the VM network, DNS, firewall, or proxy."
+    echo "Note: HTTP 401 from /v2/ is normal for an unauthenticated registry probe."
+  else
+    echo "curl is unavailable; could not test HTTPS connectivity."
+  fi
+} > "$PULL_LOG" 2>&1
+
 dialog --title "Pulling Lyd CachyOS" --infobox \
   "Downloading $IMAGE_REF. This may take several minutes." 6 72
-podman pull "$IMAGE_REF" || die "Could not download $IMAGE_REF. Check the network and image visibility."
+if podman pull "$IMAGE_REF" >> "$PULL_LOG" 2>&1; then
+  rm -f "$PULL_LOG"
+else
+  pull_status=$?
+  {
+    echo
+    echo "=== Podman pull failed (exit code $pull_status) ==="
+    echo "Review the error above."
+    echo
+    echo "If the error says 'unauthorized', 'denied', or 'requested access',"
+    echo "check that the GHCR package is public:"
+    echo "https://github.com/users/lydiaperspective/packages/container/package/lyd-cachyos"
+    echo
+    echo "If DNS or HTTPS failed, the VM's network connection needs attention."
+  } >> "$PULL_LOG"
+  dialog --title "Image download failed" --textbox "$PULL_LOG" 22 90
+  rm -f "$PULL_LOG"
+  exit 1
+fi
 
 dialog --title "Installing Lyd CachyOS" --infobox \
   "Installing to $target. Do not power off the computer." 6 72
